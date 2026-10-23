@@ -1,0 +1,101 @@
+# TugasKita
+
+Aplikasi agency jasa & pendampingan tugas kuliah: landing page, pemesanan,
+manajemen pesanan, dan status pesanan. Dibangun dengan Next.js + Supabase,
+tanpa payment gateway (pembayaran manual di luar aplikasi).
+
+## Fitur
+
+- **Landing page** dengan katalog paket: Makalah Hemat (Rp30.000), Makalah
+  Standar (Rp50.000), Makalah Plus (Rp75.000), dan PPT dari Makalah (Rp30.000).
+- **Form pemesanan** minimal: judul dan tenggat wajib; detail lain opsional.
+- **Halaman status pesanan**: timeline, rincian, kuota revisi, dan instruksi
+  pembayaran manual.
+- **Dashboard admin**: daftar pesanan, filter status, detail pesanan, aksi
+  status, konfirmasi pembayaran, serta pengelolaan kuota revisi.
+- **Alur status**: `baru → diproses → setengah_jadi → dibayar → revisi → selesai`.
+- **Mode lokal**: tanpa kredensial Supabase, data disimpan di
+  `.data/orders.json` sehingga aplikasi langsung bisa dicoba.
+
+## Menjalankan
+
+```bash
+npm install
+cp .env.local.example .env.local   # lalu sesuaikan nilainya
+npm run dev
+```
+
+Buka `http://localhost:3000`.
+
+- Admin: `http://localhost:3000/admin`
+- Password default (jika `ADMIN_PASSWORD` kosong): `admin123`
+
+## Supabase
+
+1. Buat project di [supabase.com](https://supabase.com).
+2. Jalankan isi `supabase/schema.sql` di SQL Editor.
+3. Isi `SUPABASE_URL` dan `SUPABASE_SERVICE_ROLE_KEY` di `.env.local`.
+4. Restart dev server. Dashboard admin akan menampilkan mode Supabase.
+
+> Service role key hanya dipakai di server (server actions). Jangan
+> menaruhnya di variabel `NEXT_PUBLIC_*`.
+
+## Alur bisnis
+
+1. Client memesan lewat form (tanpa bayar di awal).
+2. Operator mengerjakan dan mengirim **draf setengah jadi** (bagian yang
+   belum diisi dibuat placeholder), status menjadi `setengah_jadi`.
+3. Client melakukan pembayaran manual dan mengirim bukti via WhatsApp.
+4. Operator mengonfirmasi pembayaran → status `dibayar`.
+5. File utuh dikirim. Revisi berjalan sesuai kuota paket (Hemat 1×,
+   Standar 1×, Plus 4×, PPT 1×). Add-on revisi Rp10.000 per revisi.
+6. Status akhir: `selesai`.
+
+## Deploy ke Vercel
+
+1. Buat repo GitHub (public atau private) lalu hubungkan sebagai remote:
+   ```bash
+   git remote add origin https://github.com/USERNAME/REPO.git
+   git push -u origin main
+   ```
+2. Import repo tersebut di [vercel.com](https://vercel.com/new).
+3. Framework preset terdeteksi otomatis sebagai **Next.js**.
+4. Tambahkan Environment Variables berikut di Vercel (Settings → Environment Variables):
+
+   | Variable | Keterangan |
+   | --- | --- |
+   | `SUPABASE_URL` | URL project Supabase |
+   | `SUPABASE_SERVICE_ROLE_KEY` | Service role key (server only) |
+   | `ADMIN_PASSWORD` | Password dashboard admin |
+   | `SESSION_SECRET` | String acak panjang untuk cookie sesi |
+   | `BANK_NAME` | Nama bank untuk instruksi transfer |
+   | `BANK_ACCOUNT` | Nomor rekening |
+   | `ACCOUNT_NAME` | Nama pemilik rekening |
+   | `WHATSAPP_NUMBER` | Nomor WhatsApp format `628...` |
+
+5. Deploy.
+
+> **Penting:** filesystem Vercel tidak persisten. Mode penyimpanan lokal
+> (`.data/orders.json`) hanya untuk development. Untuk production, wajib
+> menghubungkan Supabase dan menjalankan `supabase/schema.sql`.
+
+### File yang tidak boleh ikut ter-commit
+
+`.gitignore` sudah mengecualikan `.env*` (kecuali `.env.local.example`),
+`.data/`, `node_modules/`, `.next/`, dan `*.tsbuildinfo`. Jangan pernah
+menghapus entri tersebut atau memaksa `git add -f` untuk file sensitif.
+
+## Struktur
+
+```
+src/
+  app/
+    (site)/            # halaman publik + layout header/footer
+      page.tsx         # landing page
+      pesan/           # form pemesanan & status pesanan
+    admin/             # login, dashboard, detail pesanan
+  actions/             # server actions (pesanan & auth)
+  components/          # komponen UI
+  lib/                 # tipe, katalog paket, status, data, auth
+supabase/schema.sql    # skema tabel orders
+```

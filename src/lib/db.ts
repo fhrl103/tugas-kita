@@ -1,0 +1,218 @@
+import { promises as fs } from "fs";
+import path from "path";
+import { randomUUID } from "crypto";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type {
+  CreateOrderInput,
+  Order,
+  OrderStatus,
+  StatusEvent,
+} from "./types";
+import { getPackage } from "./packages";
+
+const TABLE = "orders";
+
+function getSupabase(): SupabaseClient | null {
+  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return null;
+  return createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+const supabase = getSupabase();
+
+const DATA_DIR =
+  process.env.LOCAL_DATA_DIR || path.join(process.cwd(), ".data");
+const DATA_FILE = path.join(DATA_DIR, "orders.json");
+
+let lock: Promise<unknown> = Promise.resolve();
+
+function withLock<T>(fn: () => Promise<T>): Promise<T> {
+  const run = lock.then(fn, fn);
+  lock = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+}
+
+async function readLocal(): Promise<Order[]> {
+  try {
+    const raw = await fs.readFile(DATA_FILE, "utf8");
+    return JSON.parse(raw) as Order[];
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw error;
+  }
+}
+
+async function writeLocal(orders: Order[]): Promise<void> {
+  await fs.mkdir(DATA_DIR, { recursive: true });
+  await fs.writeFile(DATA_FILE, JSON.stringify(orders, null, 2), "utf8");
+}
+
+function nowIso(): string {
+  return new Date().toISOString();
+}
+
+export function isUsingSupabase(): boolean {
+  return supabase !== null;
+}
+
+export async function createOrder(input: CreateOrderInput): Promise<Order> {
+  const pkg = getPackage(input.package_id);
+  if (!pkg) throw new Error("Paket tidak dikenal.");
+
+  const now = nowIso();
+  const order: Order = {
+    id: randomUUID(),
+    created_at: now,
+    package_id: pkg.id,
+    title: input.title.trim(),
+    deadline: input.deadline,
+    client_name: input.client_name?.trim() ?? "",
+    client_contact: input.client_contact.trim(),
+    instructions: input.instructions?.trim() ?? "",
+    sources: input.sources?.trim() ?? "",
+    length: input.length?.trim() ?? "",
+    notes: input.notes?.trim() ?? "",
+    price: pkg.price,
+    status: "baru",
+    revisions_quota: pkg.revisions,
+    revisions_used: 0,
+    payment_confirmed_at: null,
+    half_sent_at: null,
+    history: [
+      {
+        status: "baru",
+        at: now,
+        note: "Pesanan dibuat dan menunggu dikerjakan.",
+      },
+    ],
+  };
+
+  if (supabase) {
+    const { error } = await supabase.from(TABLE).insert(order);
+    if (error) throw new Error(error.message);
+    return order;
+  }
+
+  return withLock(async () => {
+    const orders = await readLocal();
+    orders.unshift(order);
+    await writeLocal(orders);
+    return order;
+  });
+}
+
+export async function getOrder(id: string): Promise<Order | null> {
+  if (supabase) {
+    const { data, error } = await supabase
+      .from(TABLE)
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return (data as Order | null) ?? null;
+  }
+
+  const orders = await readLocal();
+  return orders.find((order) => order.id === id) ?? null;
+}
+
+export async function listOrders(): Promise<Order[]> {
+  if (supabase) {
+    const { data, error } = await supabase
+      .from(TABLE)
+      .select("*")
+      .order("created_at", { ascending: false });
+    if (error) throw new Error(error.message);
+    return (data as Order[]) ?? [];
+  }
+
+  const orders = await readLocal();
+  return [...orders].sort((a, b) => b.created_at.localeCompare(a.created_at));
+}
+
+async function mutateOrder(
+  id: string,
+  mutate: (order: Order) => Order,
+): Promise<Order> {
+  if (supabase) {
+    const current = await getOrder(id);
+    if (!current) throw new Error("Pesanan tidak ditemukan.");
+    const next = mutate({ ...current, history: [...current.history] });
+    const { data, error } = await supabase
+      .from(TABLE)
+      .update(next)
+      .eq("id", id)
+      .select("*")
+      .single();
+    if (error) throw new Error(error.message);
+    return data as Order;
+  }
+
+  return withLock(async () => {
+    const orders = await readLocal();
+    const index = orders.findIndex((order) => order.id === id);
+    if (index < 0) throw new Error("Pesanan tidak ditemukan.");
+    const current = orders[index];
+    const next = mutate({ ...current, history: [...current.history] });
+    orders[index] = next;
+    await writeLocal(orders);
+    return next;
+  });
+}
+
+export async function setOrderStatus(
+  id: string,
+  status: OrderStatus,
+  note?: string,
+): Promise<Order> {
+  const at = nowIso();
+  return mutateOrder(id, (order) => {
+    order.status = status;
+    if (status === "dibayar" && !order.payment_confirmed_at) {
+      order.payment_confirmed_at = at;
+    }
+    if (status === "setengah_jadi" && !order.half_sent_at) {
+      order.half_sent_at = at;
+    }
+    order.history.push({ status, at, note });
+    return order;
+  });
+}
+
+export async function addRevisionQuota(
+  id: string,
+  amount = 1,
+): Promise<Order> {
+  return mutateOrder(id, (order) => {
+    order.revisions_quota += amount;
+    order.history.push({
+      status: order.status,
+      at: nowIso(),
+      note: `Kuota revisi ditambah ${amount} (add-on Rp10.000/revisi).`,
+    });
+    return order;
+  });
+}
+
+export async function consumeRevision(id: string): Promise<Order> {
+  return mutateOrder(id, (order) => {
+    if (order.revisions_used >= order.revisions_quota) {
+      throw new Error("Kuota revisi sudah habis. Tambah kuota terlebih dahulu.");
+    }
+    order.revisions_used += 1;
+    order.history.push({
+      status: order.status,
+      at: nowIso(),
+      note: `Revisi ke-${order.revisions_used} digunakan.`,
+    });
+    return order;
+  });
+}
+
+export type { StatusEvent };

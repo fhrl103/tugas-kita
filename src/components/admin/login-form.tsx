@@ -1,0 +1,52 @@
+"use client";
+
+import { useActionState } from "react";
+import { AlertCircle, Loader2, Lock } from "lucide-react";
+import { loginAction, type LoginState } from "@/actions/auth";
+
+export function LoginForm() {
+  const [state, formAction, pending] = useActionState(loginAction, {
+    error: undefined,
+  } as LoginState);
+
+  return (
+    <form action={formAction} className="space-y-4">
+      {state?.error ? (
+        <div className="flex items-start gap-2 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700 ring-1 ring-inset ring-rose-200">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <p>{state.error}</p>
+        </div>
+      ) : null}
+
+      <div>
+        <label
+          htmlFor="password"
+          className="block text-sm font-semibold text-slate-800"
+        >
+          Password admin
+        </label>
+        <div className="relative mt-1.5">
+          <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            id="password"
+            name="password"
+            type="password"
+            required
+            autoFocus
+            placeholder="••••••••"
+            className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-3.5 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10"
+          />
+        </div>
+      </div>
+
+      <button
+        type="submit"
+        disabled={pending}
+        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+        {pending ? "Memeriksa..." : "Masuk"}
+      </button>
+    </form>
+  );
+}
