@@ -31,6 +31,29 @@ Buka `http://localhost:3000`.
 - Login admin memakai `ADMIN_PASSWORD`. Tidak ada password default: jika
   variabel itu kosong, login ditolak (fail-closed).
 
+## Pengujian
+
+```bash
+npm test              # unit test (Vitest)
+npm run test:coverage # unit test + laporan coverage
+npm run test:e2e      # build + E2E Playwright (Chromium)
+npm run test:e2e:ui   # E2E dengan UI Playwright
+```
+
+Pertama kali, pasang browser Playwright:
+
+```bash
+npx playwright install chromium
+```
+
+E2E memakai dua server production lokal (port 3100 dan 3101) dengan
+`.data` terpisah di direktori temp, bukan database production. Skenario yang
+diuji: pembuatan pesanan, status publik, login admin, seluruh transisi status,
+kuota revisi, 2FA, cookie sesi, dan security headers.
+
+CI GitHub Actions menjalankan lint, type check, unit test, build, dan E2E pada
+setiap Pull Request (`.github/workflows/test.yml`).
+
 ## Supabase
 
 1. Buat project di [supabase.com](https://supabase.com).
@@ -158,5 +181,10 @@ src/
   actions/             # server actions (pesanan & auth)
   components/          # komponen UI
   lib/                 # tipe, katalog paket, status, data, auth
+scripts/               # utilitas (setup TOTP, bersihkan data E2E)
+tests/
+  unit/                # Vitest (logika auth, TOTP, rate limit, DB, dll.)
+  e2e/                 # Playwright (alur pesanan, admin, 2FA, headers)
+.github/workflows/     # CI lint, type check, unit, build, E2E
 supabase/schema.sql    # skema tabel orders
 ```
