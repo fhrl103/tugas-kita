@@ -1,10 +1,10 @@
 "use client";
 
 import { useActionState } from "react";
-import { AlertCircle, Loader2, Lock } from "lucide-react";
+import { AlertCircle, KeyRound, Loader2, Lock } from "lucide-react";
 import { loginAction, type LoginState } from "@/actions/auth";
 
-export function LoginForm() {
+export function LoginForm({ totpEnabled }: { totpEnabled: boolean }) {
   const [state, formAction, pending] = useActionState(loginAction, {
     error: undefined,
   } as LoginState);
@@ -38,6 +38,35 @@ export function LoginForm() {
           />
         </div>
       </div>
+
+      {totpEnabled ? (
+        <div>
+          <label
+            htmlFor="totp"
+            className="block text-sm font-semibold text-slate-800"
+          >
+            Kode 2FA
+          </label>
+          <div className="relative mt-1.5">
+            <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              id="totp"
+              name="totp"
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]{6}"
+              maxLength={6}
+              required
+              placeholder="123456"
+              className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-3.5 text-sm tracking-[0.3em] text-slate-900 shadow-sm outline-none transition placeholder:tracking-normal placeholder:text-slate-400 focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10"
+            />
+          </div>
+          <p className="mt-1.5 text-xs text-slate-500">
+            6 digit dari aplikasi authenticator.
+          </p>
+        </div>
+      ) : null}
 
       <button
         type="submit"

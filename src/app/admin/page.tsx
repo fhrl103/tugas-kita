@@ -7,6 +7,7 @@ import { AdminHeader } from "@/components/admin/admin-header";
 import { StatusBadge } from "@/components/status-badge";
 import { isAdmin } from "@/lib/auth";
 import { listAuthEvents } from "@/lib/audit";
+import { getTotpStatus } from "@/lib/totp";
 import { isUsingSupabase, listOrders } from "@/lib/db";
 import { formatRupiah, getPackage } from "@/lib/packages";
 import { STATUS_META, STATUS_ORDER } from "@/lib/status";
@@ -71,6 +72,7 @@ export default async function AdminPage({
   const { status } = await searchParams;
   const orders = await listOrders();
   const authEvents = await listAuthEvents(8);
+  const totpStatus = getTotpStatus();
 
   const filter =
     status && status in STATUS_META ? (status as OrderStatus) : null;
@@ -260,7 +262,24 @@ export default async function AdminPage({
                 Percobaan login dan pembatasan otomatis (IP disamarkan).
               </p>
             </div>
-            <ShieldCheck className="h-5 w-5 text-slate-300" />
+            <div className="flex items-center gap-2">
+              <span
+                className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${
+                  totpStatus === "enabled"
+                    ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
+                    : totpStatus === "invalid"
+                      ? "bg-rose-50 text-rose-700 ring-rose-200"
+                      : "bg-amber-50 text-amber-700 ring-amber-200"
+                }`}
+              >
+                {totpStatus === "enabled"
+                  ? "2FA aktif"
+                  : totpStatus === "invalid"
+                    ? "2FA bermasalah"
+                    : "2FA nonaktif"}
+              </span>
+              <ShieldCheck className="h-5 w-5 text-slate-300" />
+            </div>
           </div>
 
           {authEvents.length === 0 ? (
