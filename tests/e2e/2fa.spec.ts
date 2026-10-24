@@ -33,11 +33,28 @@ test("kode 2FA salah ditolak", async ({ page }) => {
   await expect(page).toHaveURL(/\/admin\/login/);
 });
 
-test("login dengan kode 2FA benar berhasil", async ({ page }) => {
-  await login(page, E2E_PASSWORD, currentCode());
+// Satu kode dipakai dua kali dalam satu test. Dengan begitu hasilnya tidak
+// bergantung pada batas 30 detik: login pertama harus lolos, login kedua
+// dengan kode yang sama harus ditolak sebagai replay.
+test("login dengan kode 2FA benar berhasil, lalu kode yang sama ditolak", async ({
+  page,
+  context,
+}) => {
+  const code = currentCode();
 
+  await login(page, E2E_PASSWORD, code);
   await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
   await expect(page.getByText("2FA aktif")).toBeVisible();
   await expect(page.getByText("Login berhasil (2FA)")).toBeVisible();
+
+  await context.clearCookies();
+
+  await login(page, E2E_PASSWORD, code);
+  await expect(
+    page.getByText(
+      "Kode 2FA ini sudah dipakai. Tunggu kode baru di aplikasi authenticator.",
+    ),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/admin\/login/);
 });

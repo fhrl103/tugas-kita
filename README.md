@@ -80,6 +80,8 @@ setiap Pull Request (`.github/workflows/test.yml`).
   mentah. Ringkasan aktivitas terakhir tampil di dashboard admin.
 - **2FA TOTP (opsional)**: aktifkan dengan `ADMIN_TOTP_SECRET`. Login lalu
   meminta password + kode 6 digit dari Google Authenticator/Authy/1Password.
+  Setiap kode hanya bisa dipakai sekali (replay ditolak lewat tabel
+  `totp_state` dan fungsi `consume_totp_step`).
 - **Security headers**: HSTS, CSP, `X-Frame-Options: DENY`,
   `X-Content-Type-Options: nosniff`, `Referrer-Policy`, dan
   `Permissions-Policy` dipasang lewat `next.config.ts`. Header `X-Powered-By`

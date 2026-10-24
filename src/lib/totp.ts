@@ -30,11 +30,15 @@ export function getTotpStatus(): TotpStatus {
   }
 }
 
-export function verifyTotpCode(code: string): boolean {
-  if (getTotpStatus() !== "enabled") return false;
+/**
+ * Mengembalikan nomor langkah absolut (timestamp / 30 detik) dari kode yang
+ * valid, atau null jika kode salah. Dipakai untuk mencegah replay.
+ */
+export function matchTotpStep(code: string, now = Date.now()): number | null {
+  if (getTotpStatus() !== "enabled") return null;
 
   const token = code.replace(/\s/g, "");
-  if (!/^\d{6}$/.test(token)) return false;
+  if (!/^\d{6}$/.test(token)) return null;
 
   try {
     const totp = new TOTP({
@@ -49,8 +53,15 @@ export function verifyTotpCode(code: string): boolean {
     });
 
     // Toleransi ±1 langkah (30 detik) untuk selisih jam perangkat.
-    return totp.validate({ token, window: 1 }) !== null;
+    const delta = totp.validate({ token, timestamp: now, window: 1 });
+    if (delta === null) return null;
+
+    return Math.floor(now / 30_000) + delta;
   } catch {
-    return false;
+    return null;
   }
+}
+
+export function verifyTotpCode(code: string, now?: number): boolean {
+  return matchTotpStep(code, now) !== null;
 }

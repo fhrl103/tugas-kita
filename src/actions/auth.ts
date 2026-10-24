@@ -10,7 +10,8 @@ import {
 import { recordAuthEvent } from "@/lib/audit";
 import { checkRateLimit, resetRateLimit } from "@/lib/rate-limit";
 import { getRequestMeta } from "@/lib/request";
-import { getTotpStatus, verifyTotpCode } from "@/lib/totp";
+import { getTotpStatus, matchTotpStep } from "@/lib/totp";
+import { consumeTotpStep } from "@/lib/totp-replay";
 
 export type LoginState = { error?: string };
 
@@ -76,7 +77,8 @@ export async function loginAction(
 
   if (totpStatus === "enabled") {
     const code = String(formData.get("totp") ?? "");
-    if (!verifyTotpCode(code)) {
+    const step = matchTotpStep(code);
+    if (step === null) {
       await recordAuthEvent(
         "login_failed",
         ipHash,
@@ -84,6 +86,27 @@ export async function loginAction(
         userAgent,
       );
       return { error: "Password atau kode 2FA salah. Coba lagi." };
+    }
+
+    let fresh: boolean;
+    try {
+      fresh = await consumeTotpStep(step);
+    } catch (error) {
+      console.error("[totp] gagal menyimpan state replay:", error);
+      return { error: "Login sedang tidak tersedia. Coba lagi sebentar." };
+    }
+
+    if (!fresh) {
+      await recordAuthEvent(
+        "login_failed",
+        ipHash,
+        "Kode 2FA sudah pernah dipakai (replay).",
+        userAgent,
+      );
+      return {
+        error:
+          "Kode 2FA ini sudah dipakai. Tunggu kode baru di aplikasi authenticator.",
+      };
     }
   }
 
