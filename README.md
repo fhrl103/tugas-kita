@@ -55,8 +55,29 @@ Buka `http://localhost:3000`.
 - **Audit log**: percobaan login (berhasil/gagal/diblokir) dan pemblokiran
   pesanan dicatat di tabel `auth_logs`. IP disimpan sebagai hash, bukan IP
   mentah. Ringkasan aktivitas terakhir tampil di dashboard admin.
+- **2FA TOTP (opsional)**: aktifkan dengan `ADMIN_TOTP_SECRET`. Login lalu
+  meminta password + kode 6 digit dari Google Authenticator/Authy/1Password.
+- **Security headers**: HSTS, CSP, `X-Frame-Options: DENY`,
+  `X-Content-Type-Options: nosniff`, `Referrer-Policy`, dan
+  `Permissions-Policy` dipasang lewat `next.config.ts`. Header `X-Powered-By`
+  dimatikan. CSP saat ini masih mengizinkan inline script karena bootstrap
+  Next.js; nonce/CSP ketat bisa menjadi langkah lanjutan.
 - Logika rate limit memakai fungsi Postgres `consume_rate_limit` agar
   penghitungan atomik.
+
+### Mengaktifkan 2FA
+
+```bash
+npm run totp:setup
+```
+
+Scan QR yang muncul, lalu simpan nilai `ADMIN_TOTP_SECRET` dari output ke
+`.env.local` dan Environment Variables Vercel. Restart/redeploy. Saat login,
+masukkan password diikuti kode 6 digit.
+
+Jika perangkat 2FA hilang, hapus `ADMIN_TOTP_SECRET` di Vercel untuk
+menonaktifkan 2FA sementara, login, lalu setup ulang. Jangan menyimpan secret
+di repository.
 
 Untuk database yang sudah berjalan, terapkan migrasi:
 
@@ -107,6 +128,7 @@ Gabungkan lewat Pull Request setelah build dan pengujian lokal lolos.
    | `SUPABASE_SERVICE_ROLE_KEY` | Service role key (server only) |
    | `ADMIN_PASSWORD` | Password dashboard admin |
    | `SESSION_SECRET` | String acak panjang untuk cookie sesi |
+   | `ADMIN_TOTP_SECRET` | Secret 2FA dari `npm run totp:setup` (opsional) |
    | `BANK_NAME` | Nama bank untuk instruksi transfer |
    | `BANK_ACCOUNT` | Nomor rekening |
    | `ACCOUNT_NAME` | Nama pemilik rekening |

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { isAdmin } from "@/lib/auth";
+import { getTotpStatus } from "@/lib/totp";
 import { LoginForm } from "@/components/admin/login-form";
 import { Logo } from "@/components/logo";
 
@@ -15,6 +16,8 @@ export const instant = false;
 export default async function AdminLoginPage() {
   await connection();
   if (await isAdmin()) redirect("/admin");
+
+  const totpEnabled = getTotpStatus() === "enabled";
 
   return (
     <div className="grid min-h-screen place-items-center px-5 py-16">
@@ -37,7 +40,7 @@ export default async function AdminLoginPage() {
             Halaman ini hanya untuk operator.
           </p>
           <div className="mt-5">
-            <LoginForm />
+            <LoginForm totpEnabled={totpEnabled} />
           </div>
         </div>
 

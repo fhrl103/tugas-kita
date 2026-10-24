@@ -10,6 +10,7 @@ import {
 import { recordAuthEvent } from "@/lib/audit";
 import { checkRateLimit, resetRateLimit } from "@/lib/rate-limit";
 import { getRequestMeta } from "@/lib/request";
+import { getTotpStatus, verifyTotpCode } from "@/lib/totp";
 
 export type LoginState = { error?: string };
 
@@ -51,14 +52,48 @@ export async function loginAction(
     return { error: "Login sedang tidak tersedia." };
   }
 
+  const totpStatus = getTotpStatus();
+  if (totpStatus === "invalid") {
+    await recordAuthEvent(
+      "login_failed",
+      ipHash,
+      "ADMIN_TOTP_SECRET tidak valid.",
+      userAgent,
+    );
+    return { error: "Login sedang tidak tersedia." };
+  }
+
   const password = String(formData.get("password") ?? "");
   if (!checkPassword(password)) {
     await recordAuthEvent("login_failed", ipHash, "Password salah.", userAgent);
-    return { error: "Password salah. Coba lagi." };
+    return {
+      error:
+        totpStatus === "enabled"
+          ? "Password atau kode 2FA salah. Coba lagi."
+          : "Password salah. Coba lagi.",
+    };
+  }
+
+  if (totpStatus === "enabled") {
+    const code = String(formData.get("totp") ?? "");
+    if (!verifyTotpCode(code)) {
+      await recordAuthEvent(
+        "login_failed",
+        ipHash,
+        "Kode 2FA salah.",
+        userAgent,
+      );
+      return { error: "Password atau kode 2FA salah. Coba lagi." };
+    }
   }
 
   await resetRateLimit(rateLimitKey);
-  await recordAuthEvent("login_success", ipHash, "Login berhasil.", userAgent);
+  await recordAuthEvent(
+    "login_success",
+    ipHash,
+    totpStatus === "enabled" ? "Login berhasil (2FA)." : "Login berhasil.",
+    userAgent,
+  );
   await startAdminSession();
   redirect("/admin");
 }
