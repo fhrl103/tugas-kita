@@ -1,7 +1,6 @@
 import { promises as fs } from "fs";
 import path from "path";
 import { randomUUID } from "crypto";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type {
   CreateOrderInput,
   Order,
@@ -9,19 +8,11 @@ import type {
   StatusEvent,
 } from "./types";
 import { getPackage } from "./packages";
+import { getSupabaseClient } from "./supabase";
 
 const TABLE = "orders";
 
-function getSupabase(): SupabaseClient | null {
-  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) return null;
-  return createClient(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-}
-
-const supabase = getSupabase();
+const supabase = getSupabaseClient();
 
 const DATA_DIR =
   process.env.LOCAL_DATA_DIR || path.join(process.cwd(), ".data");

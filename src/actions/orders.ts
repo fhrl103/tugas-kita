@@ -4,13 +4,16 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import {
   addRevisionQuota,
+  consumeRevision,
   createOrder,
   getOrder,
   setOrderStatus,
-  consumeRevision,
 } from "@/lib/db";
 import { getPackage } from "@/lib/packages";
 import { isAdmin } from "@/lib/auth";
+import { recordAuthEvent } from "@/lib/audit";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { getRequestMeta } from "@/lib/request";
 import { NEXT_STATUSES, STATUS_META } from "@/lib/status";
 import type { OrderStatus } from "@/lib/types";
 
@@ -45,6 +48,21 @@ export async function createOrderAction(
   today.setHours(0, 0, 0, 0);
   if (deadlineDate < today) {
     return { error: "Tenggat waktu tidak boleh sudah lewat." };
+  }
+
+  const { ipHash, userAgent } = await getRequestMeta();
+  const rate = await checkRateLimit(`order:${ipHash}`, 5, 60 * 60);
+  if (!rate.allowed) {
+    await recordAuthEvent(
+      "order_blocked",
+      ipHash,
+      "Batas pembuatan pesanan tercapai.",
+      userAgent,
+    );
+    const minutes = Math.max(1, Math.ceil(rate.retryAfterSeconds / 60));
+    return {
+      error: `Terlalu banyak pesanan dari jaringan ini. Coba lagi dalam ${minutes} menit.`,
+    };
   }
 
   const order = await createOrder({

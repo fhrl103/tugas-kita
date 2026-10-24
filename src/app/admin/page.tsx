@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { ArrowUpRight, Inbox } from "lucide-react";
+import { ArrowUpRight, Inbox, ShieldCheck } from "lucide-react";
 import { AdminHeader } from "@/components/admin/admin-header";
 import { StatusBadge } from "@/components/status-badge";
 import { isAdmin } from "@/lib/auth";
+import { listAuthEvents } from "@/lib/audit";
 import { isUsingSupabase, listOrders } from "@/lib/db";
 import { formatRupiah, getPackage } from "@/lib/packages";
 import { STATUS_META, STATUS_ORDER } from "@/lib/status";
@@ -27,6 +28,36 @@ function formatDate(value: string): string {
   });
 }
 
+function formatDateTime(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "-";
+  return date.toLocaleString("id-ID", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+const AUTH_EVENT_META: Record<string, { label: string; tone: string }> = {
+  login_success: {
+    label: "Login berhasil",
+    tone: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  },
+  login_failed: {
+    label: "Login gagal",
+    tone: "bg-amber-50 text-amber-700 ring-amber-200",
+  },
+  login_blocked: {
+    label: "Login diblokir",
+    tone: "bg-rose-50 text-rose-700 ring-rose-200",
+  },
+  order_blocked: {
+    label: "Pesanan diblokir",
+    tone: "bg-rose-50 text-rose-700 ring-rose-200",
+  },
+};
+
 export const instant = false;
 
 export default async function AdminPage({
@@ -39,6 +70,7 @@ export default async function AdminPage({
 
   const { status } = await searchParams;
   const orders = await listOrders();
+  const authEvents = await listAuthEvents(8);
 
   const filter =
     status && status in STATUS_META ? (status as OrderStatus) : null;
@@ -217,6 +249,52 @@ export default async function AdminPage({
             </div>
           )}
         </div>
+
+        <section className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">
+                Keamanan — aktivitas terakhir
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Percobaan login dan pembatasan otomatis (IP disamarkan).
+              </p>
+            </div>
+            <ShieldCheck className="h-5 w-5 text-slate-300" />
+          </div>
+
+          {authEvents.length === 0 ? (
+            <p className="px-5 py-6 text-sm text-slate-500">
+              Belum ada aktivitas keamanan yang tercatat.
+            </p>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {authEvents.map((event) => {
+                const meta = AUTH_EVENT_META[event.event] ?? {
+                  label: event.event,
+                  tone: "bg-slate-100 text-slate-600 ring-slate-200",
+                };
+                return (
+                  <li
+                    key={event.id}
+                    className="flex flex-wrap items-center gap-2 px-5 py-3 text-sm"
+                  >
+                    <span
+                      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${meta.tone}`}
+                    >
+                      {meta.label}
+                    </span>
+                    <span className="text-slate-600">{event.detail}</span>
+                    <span className="ml-auto text-xs text-slate-400">
+                      {formatDateTime(event.created_at)} · IP{" "}
+                      {event.ip_hash.slice(0, 8)}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
       </main>
     </div>
   );
