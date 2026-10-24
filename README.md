@@ -28,7 +28,8 @@ npm run dev
 Buka `http://localhost:3000`.
 
 - Admin: `http://localhost:3000/admin`
-- Password default (jika `ADMIN_PASSWORD` kosong): `admin123`
+- Login admin memakai `ADMIN_PASSWORD`. Tidak ada password default: jika
+  variabel itu kosong, login ditolak (fail-closed).
 
 ## Supabase
 
@@ -39,6 +40,44 @@ Buka `http://localhost:3000`.
 
 > Service role key hanya dipakai di server (server actions). Jangan
 > menaruhnya di variabel `NEXT_PUBLIC_*`.
+
+## Keamanan admin
+
+- **Fail-closed**: tanpa `ADMIN_PASSWORD` dan `SESSION_SECRET` (minimal 16
+  karakter), login tidak bisa dipakai sama sekali.
+- **Rate limit login**: maksimal 5 percobaan per 15 menit per IP. Percobaan
+  berlebih diblokir sementara.
+- **Rate limit pesanan**: maksimal 5 pesanan per jam per IP.
+- **Sesi 8 jam** dengan cookie `httpOnly`, `sameSite=lax`, dan `secure` di
+  production.
+- **Session versioning**: token berisi versi turunan dari password. Mengganti
+  `ADMIN_PASSWORD` otomatis membatalkan semua sesi lama.
+- **Audit log**: percobaan login (berhasil/gagal/diblokir) dan pemblokiran
+  pesanan dicatat di tabel `auth_logs`. IP disimpan sebagai hash, bukan IP
+  mentah. Ringkasan aktivitas terakhir tampil di dashboard admin.
+- Logika rate limit memakai fungsi Postgres `consume_rate_limit` agar
+  penghitungan atomik.
+
+Untuk database yang sudah berjalan, terapkan migrasi:
+
+```bash
+npx supabase db push --linked
+```
+
+Atau jalankan `supabase/migrations/20261024120000_admin_hardening.sql` di SQL
+Editor. `supabase/schema.sql` sudah memuat keduanya untuk instalasi baru.
+
+## Alur kerja branch
+
+Jangan push langsung ke `main`. Buat branch baru untuk setiap fitur/perbaikan:
+
+```bash
+git checkout -b feat/nama-fitur
+# ...kerjakan perubahan...
+git push -u origin feat/nama-fitur
+```
+
+Gabungkan lewat Pull Request setelah build dan pengujian lokal lolos.
 
 ## Alur bisnis
 
