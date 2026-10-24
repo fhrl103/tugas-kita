@@ -21,8 +21,13 @@ create table if not exists public.orders (
   revisions_used integer not null default 0,
   payment_confirmed_at timestamptz,
   half_sent_at timestamptz,
-  history jsonb not null default '[]'::jsonb
+  history jsonb not null default '[]'::jsonb,
+  tracking_code text
 );
+
+create unique index if not exists orders_tracking_code_key
+  on public.orders (tracking_code)
+  where tracking_code is not null;
 
 create index if not exists orders_status_idx on public.orders (status);
 create index if not exists orders_created_at_idx on public.orders (created_at desc);

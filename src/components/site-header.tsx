@@ -22,6 +22,9 @@ export function SiteHeader() {
           <Link className="transition hover:text-slate-900" href="/#faq">
             FAQ
           </Link>
+          <Link className="transition hover:text-slate-900" href="/lacak">
+            Lacak pesanan
+          </Link>
         </nav>
 
         <Link

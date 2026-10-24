@@ -59,6 +59,7 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
   const now = nowIso();
   const order: Order = {
     id: randomUUID(),
+    tracking_code: input.tracking_code ?? null,
     created_at: now,
     package_id: pkg.id,
     title: input.title.trim(),
@@ -111,6 +112,23 @@ export async function getOrder(id: string): Promise<Order | null> {
 
   const orders = await readLocal();
   return orders.find((order) => order.id === id) ?? null;
+}
+
+export async function getOrderByTrackingCode(
+  code: string,
+): Promise<Order | null> {
+  if (supabase) {
+    const { data, error } = await supabase
+      .from(TABLE)
+      .select("*")
+      .eq("tracking_code", code)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return (data as Order | null) ?? null;
+  }
+
+  const orders = await readLocal();
+  return orders.find((order) => order.tracking_code === code) ?? null;
 }
 
 export async function listOrders(): Promise<Order[]> {

@@ -10,6 +10,8 @@ import {
   setOrderStatus,
 } from "@/lib/db";
 import { getPackage } from "@/lib/packages";
+import { generateTrackingCode } from "@/lib/tracking";
+import type { CreateOrderInput, Order } from "@/lib/types";
 import { isAdmin } from "@/lib/auth";
 import { recordAuthEvent } from "@/lib/audit";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -65,7 +67,7 @@ export async function createOrderAction(
     };
   }
 
-  const order = await createOrder({
+  const order = await createOrderWithTrackingCode({
     package_id: pkg.id,
     title,
     deadline,
@@ -79,6 +81,37 @@ export async function createOrderAction(
 
   revalidatePath("/admin");
   redirect(`/pesan/${order.id}?baru=1`);
+}
+
+const TRACKING_CODE_ATTEMPTS = 5;
+
+/**
+ * Membuat pesanan dengan kode pelacakan unik. Benturan kode (jarang) dicoba
+ * ulang dengan kode baru; error lain langsung dilempar.
+ */
+async function createOrderWithTrackingCode(
+  input: CreateOrderInput,
+): Promise<Order> {
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt < TRACKING_CODE_ATTEMPTS; attempt += 1) {
+    try {
+      return await createOrder({
+        ...input,
+        tracking_code: generateTrackingCode(),
+      });
+    } catch (error) {
+      lastError = error;
+      if (!isUniqueViolation(error)) throw error;
+    }
+  }
+
+  throw lastError;
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /duplicate key|unique|23505/i.test(message);
 }
 
 async function requireAdmin(): Promise<void> {
