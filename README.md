@@ -100,6 +100,36 @@ setiap Pull Request (`.github/workflows/test.yml`).
   Next.js; nonce/CSP ketat bisa menjadi langkah lanjutan.
 - Logika rate limit memakai fungsi Postgres `consume_rate_limit` agar
   penghitungan atomik.
+- **Retensi data**: baris `rate_limits` dan `auth_logs` dibersihkan otomatis
+  (lihat bagian berikut), jadi tabel keamanan tidak tumbuh selamanya.
+
+### Retensi data keamanan
+
+`supabase/migrations/20261025120000_security_retention.sql` menambahkan
+fungsi pembersihan:
+
+| Data | Retensi default | Fungsi |
+| --- | --- | --- |
+| `rate_limits` | 1 hari | `prune_rate_limits(interval)` |
+| `auth_logs` | 90 hari | `prune_auth_logs(interval)` |
+
+Keduanya dipanggil sekaligus oleh `prune_security_data()`. Retensi di bawah
+1 jam (rate limit) atau 1 hari (audit log) ditolak supaya baris yang masih
+aktif tidak ikut terhapus — menghapus baris rate limit yang belum
+kedaluwarsa sama saja mereset hitungan.
+
+Kalau pg_cron aktif di project Supabase, migrasi otomatis menjadwalkan
+`prune_security_data()` setiap hari pukul 03:17 UTC. Kalau belum, aktifkan
+dulu pg_cron (Dashboard Supabase → Database → Extensions), lalu jalankan
+ulang blok `do $$ ... $$` di migrasi tersebut. Pembersihan manual:
+
+```sql
+select * from public.prune_security_data();
+```
+
+Mode lokal (tanpa Supabase) memakai aturan yang sama: bucket rate limit yang
+kedaluwarsa dibuang dari memori, dan `.data/auth-logs.json` dibatasi 500
+event berumur maksimal 90 hari.
 
 ### Mengaktifkan 2FA
 
@@ -121,8 +151,10 @@ Untuk database yang sudah berjalan, terapkan migrasi:
 npx supabase db push --linked
 ```
 
-Atau jalankan `supabase/migrations/20261024120000_admin_hardening.sql` di SQL
-Editor. `supabase/schema.sql` sudah memuat keduanya untuk instalasi baru.
+Atau jalankan migrasi di `supabase/migrations/` secara berurutan di SQL
+Editor (`20261024120000_admin_hardening.sql` untuk rate limit & audit log,
+`20261025120000_security_retention.sql` untuk retensi). `supabase/schema.sql`
+sudah memuat semuanya untuk instalasi baru.
 
 ## Alur kerja branch
 

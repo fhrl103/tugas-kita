@@ -15,12 +15,33 @@ interface LocalBucket {
 // fungsi RPC gagal, supaya proteksi tidak hilang sama sekali.
 const localBuckets = new Map<string, LocalBucket>();
 
+// Map ini hidup selama proses; tanpa pembersihan, bucket dari IP yang sudah
+// lama tidak kembali akan menumpuk terus.
+const LOCAL_MAX_BUCKETS = 1_000;
+
+/** Membuang bucket yang window-nya sudah lewat dan mengembalikan jumlahnya. */
+export function sweepExpiredLocalBuckets(now = Date.now()): number {
+  let removed = 0;
+  for (const [key, bucket] of localBuckets) {
+    if (bucket.resetAt <= now) {
+      localBuckets.delete(key);
+      removed += 1;
+    }
+  }
+  return removed;
+}
+
 function checkLocalRateLimit(
   key: string,
   limit: number,
   windowSeconds: number,
 ): RateLimitResult {
   const now = Date.now();
+
+  if (localBuckets.size >= LOCAL_MAX_BUCKETS) {
+    sweepExpiredLocalBuckets(now);
+  }
+
   const bucket = localBuckets.get(key);
 
   if (!bucket || bucket.resetAt <= now) {

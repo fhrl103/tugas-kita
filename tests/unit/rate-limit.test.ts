@@ -93,6 +93,23 @@ describe("checkRateLimit fallback lokal", () => {
     expect((await rateLimit.checkRateLimit(keyA, 1, 60)).allowed).toBe(false);
     expect((await rateLimit.checkRateLimit(keyB, 1, 60)).allowed).toBe(true);
   });
+
+  it("membuang bucket lokal yang sudah kedaluwarsa", async () => {
+    for (let index = 0; index < 5; index += 1) {
+      await rateLimit.checkRateLimit(
+        `test:${index}:${crypto.randomUUID()}`,
+        1,
+        60,
+      );
+    }
+
+    expect(rateLimit.sweepExpiredLocalBuckets()).toBe(0);
+
+    vi.advanceTimersByTime(61_000);
+
+    expect(rateLimit.sweepExpiredLocalBuckets()).toBeGreaterThanOrEqual(5);
+    expect(rateLimit.sweepExpiredLocalBuckets()).toBe(0);
+  });
 });
 
 describe("checkRateLimit dengan Supabase", () => {

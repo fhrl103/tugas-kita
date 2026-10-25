@@ -24,6 +24,8 @@ const DATA_DIR =
   process.env.LOCAL_DATA_DIR || path.join(process.cwd(), ".data");
 const DATA_FILE = path.join(DATA_DIR, "auth-logs.json");
 const LOCAL_MAX_EVENTS = 500;
+// Samakan dengan retensi tabel `auth_logs` (90 hari).
+const LOCAL_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
 
 let lock: Promise<unknown> = Promise.resolve();
 
@@ -49,6 +51,17 @@ async function readLocal(): Promise<AuthEvent[]> {
 async function writeLocal(events: AuthEvent[]): Promise<void> {
   await fs.mkdir(DATA_DIR, { recursive: true });
   await fs.writeFile(DATA_FILE, JSON.stringify(events, null, 2), "utf8");
+}
+
+// Buang event yang melewati masa retensi, lalu batasi jumlah total.
+function pruneLocal(events: AuthEvent[]): AuthEvent[] {
+  const cutoff = Date.now() - LOCAL_MAX_AGE_MS;
+  return events
+    .filter((event) => {
+      const at = Date.parse(event.created_at);
+      return Number.isNaN(at) || at >= cutoff;
+    })
+    .slice(0, LOCAL_MAX_EVENTS);
 }
 
 /**
@@ -87,7 +100,7 @@ export async function recordAuthEvent(
         detail,
         user_agent: userAgent,
       });
-      await writeLocal(events.slice(0, LOCAL_MAX_EVENTS));
+      await writeLocal(pruneLocal(events));
     });
   } catch (error) {
     console.error("[audit] gagal mencatat event:", error);

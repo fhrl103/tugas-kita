@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -61,5 +61,32 @@ describe("audit log lokal", () => {
 
     expect(await audit.listAuthEvents(2)).toHaveLength(2);
     expect((await audit.listAuthEvents())[0].detail).toBe("Event 4");
+  });
+
+  it("membuang event lokal yang lebih tua dari masa retensi", async () => {
+    const oldTimestamp = new Date(
+      Date.now() - 91 * 24 * 60 * 60 * 1000,
+    ).toISOString();
+
+    await writeFile(
+      join(dataDir, "auth-logs.json"),
+      JSON.stringify([
+        {
+          id: "event-lama",
+          created_at: oldTimestamp,
+          event: "login_failed",
+          ip_hash: "hash",
+          user_agent: "Vitest",
+          detail: "Event lama",
+        },
+      ]),
+      "utf8",
+    );
+
+    await audit.recordAuthEvent("login_success", "hash", "Event baru");
+
+    const events = await audit.listAuthEvents();
+    expect(events).toHaveLength(1);
+    expect(events[0].detail).toBe("Event baru");
   });
 });
