@@ -4,14 +4,16 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import {
   ArrowLeft,
-  Banknote,
   CheckCircle2,
   Clock,
   MessageCircle,
 } from "lucide-react";
 import { getOrder } from "@/lib/db";
 import { hasOrderAccess } from "@/lib/order-access";
+import { getPaymentConfig } from "@/lib/payment-config";
+import { getPaymentView, toWaNumber } from "@/lib/payment";
 import { formatRupiah, getPackage } from "@/lib/packages";
+import { PaymentSection } from "@/components/payment-section";
 import { StatusBadge } from "@/components/status-badge";
 import { StatusTimeline } from "@/components/status-timeline";
 import { OrderAccessForm } from "@/components/order-access-form";
@@ -108,22 +110,14 @@ export default async function OrderStatusPage({
   const pkg = getPackage(order.package_id);
   const shortId = order.id.slice(0, 8).toUpperCase();
 
-  const bank = {
-    name: process.env.BANK_NAME || "BCA",
-    account: process.env.BANK_ACCOUNT || "1234567890",
-    holder: process.env.ACCOUNT_NAME || "Nama Pemilik Rekening",
-  };
-  const whatsappNumber = process.env.WHATSAPP_NUMBER || "6281234567890";
-
-  const waText = encodeURIComponent(
-    `Halo TugasKita, saya ingin menanyakan pesanan #${shortId} — ${order.title}.`,
-  );
-  const waLink = `https://wa.me/${whatsappNumber}?text=${waText}`;
-
-  const awaitingPayment =
-    order.status === "setengah_jadi" ||
-    (order.status === "baru" && !order.payment_confirmed_at) ||
-    order.status === "diproses";
+  const paymentConfig = getPaymentConfig();
+  const paymentView = getPaymentView(order, paymentConfig, shortId);
+  const adminWaNumber = toWaNumber(paymentConfig.adminWhatsApp);
+  const contactHref = adminWaNumber
+    ? `https://wa.me/${adminWaNumber}?text=${encodeURIComponent(
+        `Halo TugasKita, saya ingin menanyakan pesanan #${shortId} — ${order.title}.`,
+      )}`
+    : null;
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-12 sm:py-16">
@@ -302,69 +296,24 @@ export default async function OrderStatusPage({
             </p>
           </section>
 
-          <section className="rounded-2xl border border-amber-200 bg-amber-50 p-6">
-            <div className="flex items-center gap-2">
-              <Banknote className="h-4 w-4 text-amber-700" />
-              <h2 className="text-sm font-bold uppercase tracking-wide text-amber-800">
-                Pembayaran manual
+          <PaymentSection view={paymentView} />
+
+          {contactHref ? (
+            <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+              <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">
+                Ada pertanyaan soal pesanan?
               </h2>
-            </div>
-
-            {order.payment_confirmed_at ? (
-              <div className="mt-3 rounded-xl bg-white px-3.5 py-3 text-sm text-emerald-800 ring-1 ring-inset ring-emerald-200">
-                Pembayaran dikonfirmasi pada{" "}
-                {formatDateTime(order.payment_confirmed_at)}.
-              </div>
-            ) : (
-              <>
-                <p className="mt-3 text-sm leading-relaxed text-amber-900">
-                  {awaitingPayment
-                    ? "Pembayaran dilakukan setelah draf setengah jadi dikirim. Setelah itu, transfer sesuai nominal dan kirim bukti lewat WhatsApp."
-                    : "Pembayaran akan diaktifkan setelah draf setengah jadi dikirim."}
-                </p>
-
-                <dl className="mt-4 space-y-2 rounded-xl bg-white px-3.5 py-3 text-sm">
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-slate-500">Bank</dt>
-                    <dd className="font-semibold text-slate-900">
-                      {bank.name}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-slate-500">Nomor</dt>
-                    <dd className="font-mono font-semibold text-slate-900">
-                      {bank.account}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-slate-500">Atas nama</dt>
-                    <dd className="font-semibold text-slate-900">
-                      {bank.holder}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between gap-3 border-t border-slate-100 pt-2">
-                    <dt className="text-slate-500">Nominal</dt>
-                    <dd className="font-bold text-slate-900">
-                      {formatRupiah(order.price)}
-                    </dd>
-                  </div>
-                </dl>
-              </>
-            )}
-
-            <a
-              href={waLink}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition duration-150 hover:bg-emerald-700 active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 ${focusRing}`}
-            >
-              <MessageCircle className="h-4 w-4" />
-              Hubungi via WhatsApp
-            </a>
-            <p className="mt-2 text-center text-[11px] text-amber-800/80">
-              Sertakan nomor pesanan #{shortId} saat mengirim bukti transfer.
-            </p>
-          </section>
+              <a
+                href={contactHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition duration-150 hover:bg-emerald-700 active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 ${focusRing}`}
+              >
+                <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                Hubungi via WhatsApp
+              </a>
+            </section>
+          ) : null}
         </aside>
       </div>
     </div>

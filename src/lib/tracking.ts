@@ -1,4 +1,6 @@
 import { randomInt, timingSafeEqual } from "crypto";
+import { getPaymentConfig } from "./payment-config";
+import { getPaymentView, type PaymentView } from "./payment";
 import { getPackage } from "./packages";
 import type { Order, OrderStatus } from "./types";
 
@@ -74,6 +76,7 @@ export interface PublicOrderView {
   revisionsUsed: number;
   paymentConfirmedAt: string | null;
   history: { status: OrderStatus; at: string }[];
+  payment: PaymentView;
 }
 
 /**
@@ -96,5 +99,10 @@ export function toPublicOrderView(order: Order): PublicOrderView {
       status: event.status,
       at: event.at,
     })),
+    payment: getPaymentView(
+      order,
+      getPaymentConfig(),
+      order.id.slice(0, 8).toUpperCase(),
+    ),
   };
 }
