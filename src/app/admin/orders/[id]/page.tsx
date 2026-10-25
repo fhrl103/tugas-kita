@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import {
+  AlertCircle,
   ArrowLeft,
   CheckCircle2,
   Clock,
@@ -20,11 +22,17 @@ import {
   setStatusAction,
   consumeRevisionAction,
 } from "@/actions/orders";
+import {
+  buildTrackingUrl,
+  buildWhatsAppUpdateLink,
+  isWhatsAppUpdateStatus,
+  normalizeWhatsAppNumber,
+} from "@/app/admin/_lib/whatsapp-update";
 import { isAdmin } from "@/lib/auth";
 import { getOrder } from "@/lib/db";
 import { formatRupiah, getPackage } from "@/lib/packages";
 import { NEXT_STATUSES, STATUS_META } from "@/lib/status";
-import type { OrderStatus } from "@/lib/types";
+import type { Order, OrderStatus } from "@/lib/types";
 
 
 export const metadata: Metadata = {
@@ -65,13 +73,45 @@ function formatDateTime(value: string | null): string {
   });
 }
 
-function waHref(contact: string): string {
-  const digits = contact.replace(/\D/g, "");
-  const normalized = digits.startsWith("0") ? `62${digits.slice(1)}` : digits;
-  return `https://wa.me/${normalized}`;
+function waContactHref(contact: string): string | null {
+  const number = normalizeWhatsAppNumber(contact);
+  return number ? `https://wa.me/${number}` : null;
 }
 
 export const instant = false;
+
+type WhatsAppUpdateCard =
+  | { kind: "hidden" }
+  | { kind: "invalid-contact" }
+  | { kind: "missing-origin" }
+  | { kind: "missing-tracking-code" }
+  | { kind: "ready"; href: string };
+
+async function buildUpdateCard(
+  order: Order,
+  packageName: string | undefined,
+): Promise<WhatsAppUpdateCard> {
+  if (!isWhatsAppUpdateStatus(order.status)) return { kind: "hidden" };
+  if (!normalizeWhatsAppNumber(order.client_contact)) {
+    return { kind: "invalid-contact" };
+  }
+
+  const requestHeaders = await headers();
+  const host =
+    requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host");
+  const protocol = requestHeaders.get("x-forwarded-proto") ?? "https";
+  const trackingUrl = host ? buildTrackingUrl(`${protocol}://${host}`) : null;
+  if (!trackingUrl) return { kind: "missing-origin" };
+  if (!order.tracking_code) return { kind: "missing-tracking-code" };
+
+  const href = buildWhatsAppUpdateLink(order.client_contact, order.status, {
+    clientName: order.client_name,
+    packageName: packageName ?? order.package_id,
+    trackingCode: order.tracking_code,
+    trackingUrl,
+  });
+  return href ? { kind: "ready", href } : { kind: "invalid-contact" };
+}
 
 export default async function AdminOrderPage({
   params,
@@ -88,6 +128,8 @@ export default async function AdminOrderPage({
   const pkg = getPackage(order.package_id);
   const shortId = order.id.slice(0, 8).toUpperCase();
   const nextStatuses = NEXT_STATUSES[order.status];
+  const contactHref = waContactHref(order.client_contact);
+  const whatsAppUpdate = await buildUpdateCard(order, pkg?.name);
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -156,15 +198,21 @@ export default async function AdminOrderPage({
                     WhatsApp
                   </dt>
                   <dd className="mt-0.5 text-sm text-slate-900">
-                    <a
-                      href={waHref(order.client_contact)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={`inline-flex items-center gap-1 rounded-sm text-emerald-700 hover:underline active:opacity-60 ${focusRing}`}
-                    >
-                      <MessageCircle className="h-3.5 w-3.5" />
-                      {order.client_contact}
-                    </a>
+                    {contactHref ? (
+                      <a
+                        href={contactHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={`inline-flex items-center gap-1 rounded-sm text-emerald-700 hover:underline active:opacity-60 ${focusRing}`}
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        {order.client_contact}
+                      </a>
+                    ) : (
+                      <span className="text-rose-700">
+                        {order.client_contact} (format tidak valid)
+                      </span>
+                    )}
                   </dd>
                 </div>
                 <div>
@@ -230,6 +278,48 @@ export default async function AdminOrderPage({
           </div>
 
           <aside className="space-y-6 lg:sticky lg:top-6">
+            {whatsAppUpdate.kind !== "hidden" ? (
+              <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                <div className="flex items-center gap-2">
+                  <MessageCircle className="h-4 w-4 text-emerald-700" />
+                  <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">
+                    Update WhatsApp
+                  </h2>
+                </div>
+
+                {whatsAppUpdate.kind === "ready" ? (
+                  <>
+                    <p className="mt-2 text-xs leading-relaxed text-slate-500">
+                      Membuka WhatsApp dengan pesan yang sudah terisi sesuai
+                      status saat ini. Pesan tidak terkirim otomatis; tekan
+                      Kirim di WhatsApp.
+                    </p>
+                    <a
+                      href={whatsAppUpdate.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 active:scale-[0.98] motion-reduce:transform-none ${focusRing}`}
+                    >
+                      <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                      Kirim update via WA
+                    </a>
+                  </>
+                ) : (
+                  <p
+                    role="alert"
+                    className="mt-3 flex items-start gap-2 rounded-xl bg-rose-50 px-3.5 py-3 text-xs leading-relaxed text-rose-800 ring-1 ring-inset ring-rose-200"
+                  >
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                    {whatsAppUpdate.kind === "invalid-contact"
+                      ? "Nomor WhatsApp client tidak valid, jadi tombol update WhatsApp tidak ditampilkan."
+                      : whatsAppUpdate.kind === "missing-tracking-code"
+                        ? "Pesanan ini belum punya kode pelacakan, jadi tombol update WhatsApp tidak ditampilkan."
+                        : "Alamat situs tidak terbaca, jadi tombol update WhatsApp tidak ditampilkan. Muat ulang halaman ini."}
+                  </p>
+                )}
+              </section>
+            ) : null}
+
             <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
               <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">
                 Aksi status
