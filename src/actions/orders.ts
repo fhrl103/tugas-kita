@@ -13,6 +13,7 @@ import { generateTrackingCode } from "@/lib/tracking";
 import { validateOrderFields } from "@/lib/validation";
 import type { CreateOrderInput, Order } from "@/lib/types";
 import { isAdmin } from "@/lib/auth";
+import { grantOrderAccess } from "@/lib/order-access";
 import { recordAuthEvent } from "@/lib/audit";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getRequestMeta } from "@/lib/request";
@@ -57,6 +58,10 @@ export async function createOrderAction(
   }
 
   const order = await createOrderWithTrackingCode(validated.value);
+
+  // Pembuat pesanan langsung boleh membuka halaman statusnya tanpa
+  // verifikasi ulang; cookie ini terikat ke pesanan tersebut saja.
+  await grantOrderAccess(order.id);
 
   revalidatePath("/admin");
   redirect(`/pesan/${order.id}?baru=1`);

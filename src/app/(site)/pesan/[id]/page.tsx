@@ -10,13 +10,17 @@ import {
   MessageCircle,
 } from "lucide-react";
 import { getOrder } from "@/lib/db";
+import { hasOrderAccess } from "@/lib/order-access";
 import { formatRupiah, getPackage } from "@/lib/packages";
 import { StatusBadge } from "@/components/status-badge";
 import { StatusTimeline } from "@/components/status-timeline";
+import { OrderAccessForm } from "@/components/order-access-form";
 
 
 export const metadata: Metadata = {
   title: "Status pesanan",
+  // Detail pesanan berisi data pribadi: jangan pernah diindeks mesin pencari.
+  robots: { index: false, follow: false },
 };
 
 function formatDate(value: string): string {
@@ -55,6 +59,45 @@ export default async function OrderStatusPage({
   const { id } = await params;
   const { baru } = await searchParams;
   await connection();
+
+  // Id pesanan di URL bukan bukti kepemilikan. Sebelum cookie akses yang
+  // bertanda tangan ada, jangan baca atau kirim data pesanan sama sekali.
+  if (!(await hasOrderAccess(id))) {
+    return (
+      <div className="mx-auto max-w-xl px-5 py-12 sm:py-16">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition hover:text-slate-900"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Kembali ke beranda
+        </Link>
+
+        <h1 className="mt-6 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+          Verifikasi akses pesanan
+        </h1>
+        <p className="mt-2 text-sm leading-relaxed text-slate-600">
+          Halaman ini berisi detail pesananmu. Masukkan kode pelacakan dan 4
+          digit terakhir nomor WhatsApp yang dipakai saat memesan untuk
+          membukanya.
+        </p>
+
+        <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <OrderAccessForm orderId={id} />
+        </div>
+
+        <p className="mt-4 text-xs leading-relaxed text-slate-500">
+          Kode pelacakan dikirim saat pesanan dibuat. Kalau kodenya hilang,
+          hubungi kami lewat WhatsApp dari halaman{" "}
+          <Link href="/lacak" className="font-semibold underline">
+            Lacak pesanan
+          </Link>
+          .
+        </p>
+      </div>
+    );
+  }
+
   const order = await getOrder(id);
   if (!order) notFound();
 
