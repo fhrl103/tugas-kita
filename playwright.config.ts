@@ -44,12 +44,17 @@ export default defineConfig({
     {
       name: "password",
       use: { ...devices["Desktop Chrome"] },
-      testIgnore: /2fa\.spec\.ts/,
+      testIgnore: /2fa(-required)?\.spec\.ts/,
     },
     {
       name: "totp",
       use: { ...devices["Desktop Chrome"], baseURL: "http://localhost:3101" },
       testMatch: /2fa\.spec\.ts/,
+    },
+    {
+      name: "totp-required",
+      use: { ...devices["Desktop Chrome"], baseURL: "http://localhost:3102" },
+      testMatch: /2fa-required\.spec\.ts/,
     },
   ],
   webServer: [
@@ -60,6 +65,8 @@ export default defineConfig({
       timeout: 60_000,
       env: {
         ...baseEnv,
+        // Server ini sengaja tanpa 2FA; hanya untuk pengujian otomatis.
+        ADMIN_REQUIRE_2FA: "false",
         LOCAL_DATA_DIR: dataDir(3100),
       },
     },
@@ -72,6 +79,17 @@ export default defineConfig({
         ...baseEnv,
         ADMIN_TOTP_SECRET: E2E_TOTP_SECRET,
         LOCAL_DATA_DIR: dataDir(3101),
+      },
+    },
+    {
+      // Production tanpa secret 2FA: login harus ditolak (fail-closed).
+      command: "npx next start -p 3102",
+      url: "http://localhost:3102",
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+      env: {
+        ...baseEnv,
+        LOCAL_DATA_DIR: dataDir(3102),
       },
     },
   ],

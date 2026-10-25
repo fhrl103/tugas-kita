@@ -4,6 +4,7 @@ import { createHmac, timingSafeEqual } from "crypto";
 const COOKIE_NAME = "tk_admin";
 const MAX_AGE_SECONDS = 60 * 60 * 8; // 8 jam
 const MIN_SECRET_LENGTH = 16;
+const MIN_PASSWORD_LENGTH = 16;
 
 function getSecret(): string | null {
   const secret = process.env.SESSION_SECRET;
@@ -11,9 +12,14 @@ function getSecret(): string | null {
   return secret;
 }
 
+/**
+ * Password pendek mudah ditebak dan tidak bisa di-rate limit sampai aman,
+ * jadi di bawah 16 karakter dianggap belum dikonfigurasi (fail-closed).
+ */
 function getAdminPassword(): string | null {
   const password = process.env.ADMIN_PASSWORD;
   if (!password || password.trim().length === 0) return null;
+  if (password.length < MIN_PASSWORD_LENGTH) return null;
   return password;
 }
 

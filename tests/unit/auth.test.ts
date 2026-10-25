@@ -52,6 +52,24 @@ describe("konfigurasi admin", () => {
     expect(checkPassword("apa saja")).toBe(false);
   });
 
+  it("fail-closed jika ADMIN_PASSWORD kurang dari 16 karakter", () => {
+    vi.stubEnv("ADMIN_PASSWORD", "pendek-sekali-1");
+    expect(isAdminConfigured()).toBe(false);
+    expect(checkPassword("pendek-sekali-1")).toBe(false);
+  });
+
+  it("menerima ADMIN_PASSWORD tepat 16 karakter", () => {
+    vi.stubEnv("ADMIN_PASSWORD", "0123456789abcdef");
+    expect(isAdminConfigured()).toBe(true);
+    expect(checkPassword("0123456789abcdef")).toBe(true);
+  });
+
+  it("fail-closed jika ADMIN_PASSWORD hanya berisi spasi", () => {
+    vi.stubEnv("ADMIN_PASSWORD", "                ");
+    expect(isAdminConfigured()).toBe(false);
+    expect(checkPassword("                ")).toBe(false);
+  });
+
   it("fail-closed jika SESSION_SECRET terlalu pendek", () => {
     vi.stubEnv("SESSION_SECRET", "pendek");
     expect(isAdminConfigured()).toBe(false);

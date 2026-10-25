@@ -31,6 +31,16 @@ export function getTotpStatus(): TotpStatus {
 }
 
 /**
+ * 2FA wajib di production: password saja tidak cukup untuk dashboard admin.
+ * `ADMIN_REQUIRE_2FA=false` hanya untuk server pengujian otomatis (E2E) yang
+ * sengaja berjalan tanpa secret; jangan diset di deployment nyata.
+ */
+export function isTotpRequired(): boolean {
+  if (process.env.ADMIN_REQUIRE_2FA === "false") return false;
+  return process.env.NODE_ENV === "production";
+}
+
+/**
  * Mengembalikan nomor langkah absolut (timestamp / 30 detik) dari kode yang
  * valid, atau null jika kode salah. Dipakai untuk mencegah replay.
  */

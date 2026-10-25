@@ -10,7 +10,7 @@ import {
 import { recordAuthEvent } from "@/lib/audit";
 import { checkRateLimit, resetRateLimit } from "@/lib/rate-limit";
 import { getRequestMeta } from "@/lib/request";
-import { getTotpStatus, matchTotpStep } from "@/lib/totp";
+import { getTotpStatus, isTotpRequired, matchTotpStep } from "@/lib/totp";
 import { consumeTotpStep } from "@/lib/totp-replay";
 
 export type LoginState = { error?: string };
@@ -62,6 +62,21 @@ export async function loginAction(
       userAgent,
     );
     return { error: "Login sedang tidak tersedia." };
+  }
+
+  // Fail-closed: di production, 2FA tidak boleh dilewati. Ditolak sebelum
+  // password diperiksa supaya tidak ada tebakan password tanpa 2FA.
+  if (totpStatus === "disabled" && isTotpRequired()) {
+    await recordAuthEvent(
+      "login_failed",
+      ipHash,
+      "Login ditolak: 2FA wajib di production tetapi ADMIN_TOTP_SECRET kosong.",
+      userAgent,
+    );
+    return {
+      error:
+        "Login admin terkunci: 2FA wajib aktif di production. Hubungi operator.",
+    };
   }
 
   const password = String(formData.get("password") ?? "");
