@@ -71,6 +71,12 @@ setiap Pull Request (`.github/workflows/test.yml`).
 - **Rate limit login**: maksimal 5 percobaan per 15 menit per IP. Percobaan
   berlebih diblokir sementara.
 - **Rate limit pesanan**: maksimal 5 pesanan per jam per IP.
+- **IP tepercaya**: IP klien hanya diambil dari `x-vercel-forwarded-for`
+  ketika berjalan di Vercel, atau dari `x-forwarded-for` yang dihitung dari
+  kanan sebanyak `TRUSTED_PROXY_HOPS` (default 1). `x-real-ip` dan entri XFF
+  di sebelah kiri diabaikan karena bisa dikirim klien. Tanpa IP tepercaya,
+  request masuk bucket bersama supaya rate limit tidak bisa dilewati dengan
+  memalsukan header.
 - **Sesi 8 jam** dengan cookie `httpOnly`, `sameSite=lax`, dan `secure` di
   production.
 - **Session versioning**: token berisi versi turunan dari password. Mengganti
@@ -153,6 +159,7 @@ Gabungkan lewat Pull Request setelah build dan pengujian lokal lolos.
    | `SUPABASE_SERVICE_ROLE_KEY` | Service role key (server only) |
    | `ADMIN_PASSWORD` | Password dashboard admin |
    | `SESSION_SECRET` | String acak panjang untuk cookie sesi |
+   | `TRUSTED_PROXY_HOPS` | Jumlah proxy tepercaya di depan aplikasi (default 1; tidak perlu diisi di Vercel) |
    | `ADMIN_TOTP_SECRET` | Secret 2FA dari `npm run totp:setup` (opsional) |
    | `BANK_NAME` | Nama bank untuk instruksi transfer |
    | `BANK_ACCOUNT` | Nomor rekening |

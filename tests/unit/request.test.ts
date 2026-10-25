@@ -17,32 +17,78 @@ const SECRET = "test-session-secret-0123456789abcdef";
 beforeEach(() => {
   headerStore.clear();
   vi.stubEnv("SESSION_SECRET", SECRET);
+  vi.stubEnv("VERCEL", "");
+  vi.stubEnv("TRUSTED_PROXY_HOPS", "");
 });
 
 describe("getRequestMeta", () => {
-  it("memprioritaskan x-vercel-forwarded-for", async () => {
+  it("memprioritaskan x-vercel-forwarded-for saat berjalan di Vercel", async () => {
+    vi.stubEnv("VERCEL", "1");
     headerStore.set("x-vercel-forwarded-for", "203.0.113.1, 10.0.0.1");
     headerStore.set("x-forwarded-for", "203.0.113.2");
     headerStore.set("x-real-ip", "203.0.113.3");
 
     const meta = await getRequestMeta();
-    const expected = await hashFor("203.0.113.1");
-    expect(meta.ipHash).toBe(expected);
+    expect(meta.ipHash).toBe(await hashFor("203.0.113.1"));
   });
 
-  it("memakai x-forwarded-for jika header Vercel tidak ada", async () => {
-    headerStore.set("x-forwarded-for", "203.0.113.2, 10.0.0.1");
-    headerStore.set("x-real-ip", "203.0.113.3");
+  it("mengabaikan x-vercel-forwarded-for di luar Vercel", async () => {
+    headerStore.set("x-vercel-forwarded-for", "203.0.113.1");
+    headerStore.set("x-forwarded-for", "203.0.113.2");
 
     const meta = await getRequestMeta();
     expect(meta.ipHash).toBe(await hashFor("203.0.113.2"));
   });
 
-  it("memakai x-real-ip sebagai fallback", async () => {
+  it("memakai entri XFF paling kanan, bukan entri yang bisa dipalsukan", async () => {
+    headerStore.set("x-forwarded-for", "203.0.113.2, 10.0.0.1");
     headerStore.set("x-real-ip", "203.0.113.3");
 
     const meta = await getRequestMeta();
-    expect(meta.ipHash).toBe(await hashFor("203.0.113.3"));
+    expect(meta.ipHash).toBe(await hashFor("10.0.0.1"));
+  });
+
+  it("menghitung XFF dari kanan sesuai TRUSTED_PROXY_HOPS", async () => {
+    vi.stubEnv("TRUSTED_PROXY_HOPS", "2");
+    headerStore.set("x-forwarded-for", "1.1.1.1, 203.0.113.2, 10.0.0.1");
+
+    const meta = await getRequestMeta();
+    expect(meta.ipHash).toBe(await hashFor("203.0.113.2"));
+  });
+
+  it("memakai bucket bersama jika rantai XFF lebih pendek dari jumlah hop", async () => {
+    vi.stubEnv("TRUSTED_PROXY_HOPS", "2");
+    headerStore.set("x-forwarded-for", "203.0.113.2");
+
+    const meta = await getRequestMeta();
+    expect(meta.ipHash).toBe(await hashFor("unknown"));
+  });
+
+  it("mengabaikan x-real-ip karena tidak pasti diisi proxy kita", async () => {
+    headerStore.set("x-real-ip", "203.0.113.3");
+
+    const meta = await getRequestMeta();
+    expect(meta.ipHash).toBe(await hashFor("unknown"));
+  });
+
+  it("mengabaikan TRUSTED_PROXY_HOPS yang tidak valid", async () => {
+    headerStore.set("x-forwarded-for", "203.0.113.2");
+
+    vi.stubEnv("TRUSTED_PROXY_HOPS", "abc");
+    expect((await getRequestMeta()).ipHash).toBe(await hashFor("unknown"));
+
+    vi.stubEnv("TRUSTED_PROXY_HOPS", "-1");
+    expect((await getRequestMeta()).ipHash).toBe(await hashFor("unknown"));
+
+    vi.stubEnv("TRUSTED_PROXY_HOPS", "0");
+    expect((await getRequestMeta()).ipHash).toBe(await hashFor("unknown"));
+  });
+
+  it("menolak nilai XFF yang bukan alamat IP", async () => {
+    headerStore.set("x-forwarded-for", "bukan-ip, 203.0.113.2<script>");
+
+    const meta = await getRequestMeta();
+    expect(meta.ipHash).toBe(await hashFor("unknown"));
   });
 
   it("memakai unknown jika tidak ada header IP", async () => {
