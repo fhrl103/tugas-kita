@@ -1,4 +1,3 @@
-import Link from "next/link";
 import {
   ArrowRight,
   BadgeCheck,
@@ -15,6 +14,8 @@ import {
   Wallet,
 } from "lucide-react";
 import { PackageCard } from "@/components/package-card";
+import { ActionLink } from "@/components/ui/action-link";
+import { focusRing, pressable } from "@/components/ui/styles";
 import { PACKAGES } from "@/lib/packages";
 
 const steps = [
@@ -123,16 +124,22 @@ export default function HomePage() {
             </p>
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Link
+              <ActionLink
                 href="/pesan"
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
+                pendingLabel="Membuka..."
+                icon={
+                  <ArrowRight
+                    className="h-4 w-4 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
+                    aria-hidden="true"
+                  />
+                }
+                className="group rounded-xl bg-slate-900 px-6 py-3.5 text-sm font-semibold text-white shadow-sm hover:bg-slate-800"
               >
                 Pesan sekarang
-                <ArrowRight className="h-4 w-4" />
-              </Link>
+              </ActionLink>
               <a
                 href="#paket"
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-6 py-3.5 text-sm font-semibold text-slate-800 transition hover:border-slate-400 hover:bg-slate-50"
+                className={`inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-6 py-3.5 text-sm font-semibold text-slate-800 hover:border-slate-400 hover:bg-slate-50 ${pressable} ${focusRing}`}
               >
                 Lihat paket
               </a>
@@ -462,13 +469,19 @@ export default function HomePage() {
               Cukup isi judul dan tenggat. Sisanya bisa kita diskusikan lewat
               WhatsApp.
             </p>
-            <Link
+            <ActionLink
               href="/pesan"
-              className="mt-6 inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
+              pendingLabel="Membuka..."
+              icon={
+                <ArrowRight
+                  className="h-4 w-4 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
+                  aria-hidden="true"
+                />
+              }
+              className="group mt-6 rounded-xl bg-slate-900 px-6 py-3.5 text-sm font-semibold text-white shadow-sm hover:bg-slate-800"
             >
               Pesan sekarang
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+            </ActionLink>
           </div>
         </div>
       </section>

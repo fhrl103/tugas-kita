@@ -17,11 +17,14 @@ export function OrderAccessForm({ orderId }: { orderId: string }) {
   );
 
   return (
-    <form action={formAction} className="space-y-4">
+    <form action={formAction} aria-busy={pending} className="space-y-4">
       <input type="hidden" name="order_id" value={orderId} />
 
       {state?.error ? (
-        <div className="flex items-start gap-2 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700 ring-1 ring-inset ring-rose-200">
+        <div
+          role="alert"
+          className="tk-fade-in flex items-start gap-2 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700 ring-1 ring-inset ring-rose-200"
+        >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <p>{state.error}</p>
         </div>
@@ -72,10 +75,11 @@ export function OrderAccessForm({ orderId }: { orderId: string }) {
       <button
         type="submit"
         disabled={pending}
-        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+        aria-busy={pending}
+        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition duration-150 hover:bg-slate-800 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/30 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100 motion-reduce:transition-none motion-reduce:active:scale-100"
       >
         {pending ? (
-          <Loader2 className="h-4 w-4 animate-spin" />
+          <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />
         ) : (
           <LockKeyhole className="h-4 w-4" />
         )}

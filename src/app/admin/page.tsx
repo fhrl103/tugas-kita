@@ -5,6 +5,8 @@ import { connection } from "next/server";
 import { ArrowUpRight, Inbox, ShieldCheck } from "lucide-react";
 import { AdminHeader } from "@/components/admin/admin-header";
 import { StatusBadge } from "@/components/status-badge";
+import { ActionLink } from "@/components/ui/action-link";
+import { focusRing, pressable } from "@/components/ui/styles";
 import { isAdmin } from "@/lib/auth";
 import { listAuthEvents } from "@/lib/audit";
 import { getTotpStatus } from "@/lib/totp";
@@ -125,13 +127,19 @@ export default async function AdminPage({
               Kelola pesanan, status pengerjaan, dan kuota revisi.
             </p>
           </div>
-          <Link
+          <ActionLink
             href="/"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+            pendingLabel="Membuka..."
+            icon={
+              <ArrowUpRight
+                className="order-last h-4 w-4"
+                aria-hidden="true"
+              />
+            }
+            className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100"
           >
             Lihat situs
-            <ArrowUpRight className="h-4 w-4" />
-          </Link>
+          </ActionLink>
         </div>
 
         {!isUsingSupabase() ? (
@@ -163,7 +171,7 @@ export default async function AdminPage({
         <div className="mt-6 flex flex-wrap gap-2">
           <Link
             href="/admin"
-            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold ${pressable} ${focusRing} ${
               filter === null
                 ? "bg-slate-900 text-white"
                 : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100"
@@ -175,7 +183,7 @@ export default async function AdminPage({
             <Link
               key={value}
               href={`/admin?status=${value}`}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold ${pressable} ${focusRing} ${
                 filter === value
                   ? "bg-slate-900 text-white"
                   : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100"
@@ -245,12 +253,14 @@ export default async function AdminPage({
                         {formatRupiah(order.price)}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <Link
+                        <ActionLink
                           href={`/admin/orders/${order.id}`}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+                          aria-label={`Kelola pesanan ${order.id.slice(0, 8).toUpperCase()}`}
+                          pendingLabel="Membuka..."
+                          className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
                         >
                           Kelola
-                        </Link>
+                        </ActionLink>
                       </td>
                     </tr>
                   ))}
