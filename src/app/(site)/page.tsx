@@ -371,11 +371,6 @@ export default function HomePage() {
             </p>
           </div>
 
-          <PaymentNote
-            testId="payment-note-packages"
-            className="mt-6 max-w-2xl"
-          />
-
           <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {LANDING_PACKAGES.map((pkg) => (
               <PackageCard key={pkg.id} pkg={pkg} />
@@ -466,12 +461,14 @@ export default function HomePage() {
             <ExampleGallery examples={LANDING_EXAMPLES} />
           </div>
 
-          <p className="mt-6 max-w-3xl text-xs leading-relaxed text-slate-500">
-            Contoh format dan kualitas, bukan hasil pesanan tertentu. Semua
-            contoh diberi watermark CONTOH. Klik gambar untuk melihat lebih
-            besar. Preview hanya menampilkan sebagian halaman/slide; dokumen
-            lengkap tidak disediakan.
-          </p>
+          <div className="mx-auto mt-6 max-w-3xl rounded-xl border border-slate-200 bg-white px-4 py-3 text-center text-xs leading-relaxed text-slate-500">
+            <p className="text-pretty">
+              Contoh format dan kualitas, bukan hasil pesanan tertentu. Semua
+              contoh diberi watermark CONTOH. Klik gambar untuk melihat lebih
+              besar. Preview hanya menampilkan sebagian halaman/slide; dokumen
+              lengkap tidak disediakan.
+            </p>
+          </div>
         </div>
       </section>
 

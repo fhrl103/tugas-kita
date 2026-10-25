@@ -1,38 +1,67 @@
 import type { PackageId } from "@/lib/types";
 
+export interface LandingPreview {
+  src: string;
+  alt: string;
+  label: string;
+  width: number;
+  height: number;
+}
+
 export interface LandingExample {
   id: "makalah" | "ppt";
   kind: "Makalah" | "Slide PPT";
   title: string;
   description: string;
-  image: string;
-  alt: string;
-  width: number;
-  height: number;
+  previews: LandingPreview[];
 }
 
 export const LANDING_EXAMPLES: LandingExample[] = [
   {
     id: "makalah",
     kind: "Makalah",
-    title: "Literasi Digital dalam Pembelajaran Mahasiswa",
+    title: "Asas Budaya dalam Desain Pembelajaran Bahasa Arab",
     description:
-      "Contoh halaman isi dengan hierarki heading, paragraf, dan ruang sitasi.",
-    image: "/contoh/makalah-contoh.svg",
-    alt: "Contoh halaman makalah dengan watermark CONTOH",
-    width: 800,
-    height: 1130,
+      "Contoh halaman isi dengan hierarki bab, subjudul, dan paragraf yang rapi.",
+    previews: [
+      {
+        src: "/contoh/makalah-isi.webp",
+        alt: "Contoh halaman isi makalah dengan watermark CONTOH",
+        label: "Halaman isi",
+        width: 1000,
+        height: 1413,
+      },
+      {
+        src: "/contoh/makalah-sampul.webp",
+        alt: "Contoh sampul makalah dengan watermark CONTOH",
+        label: "Sampul",
+        width: 1000,
+        height: 1413,
+      },
+    ],
   },
   {
     id: "ppt",
     kind: "Slide PPT",
-    title: "Strategi Belajar Efektif di Perguruan Tinggi",
+    title: "Asas Budaya dalam Desain Pembelajaran Bahasa Arab",
     description:
-      "Contoh slide dengan judul, poin ringkas, dan tata letak yang mudah dibaca.",
-    image: "/contoh/ppt-contoh.svg",
-    alt: "Contoh slide presentasi dengan watermark CONTOH",
-    width: 1280,
-    height: 720,
+      "Contoh slide isi dengan struktur poin, kartu, dan warna yang konsisten.",
+    previews: [
+      {
+        src: "/contoh/ppt-isi.webp",
+        alt: "Contoh slide isi presentasi dengan watermark CONTOH",
+        label: "Slide isi",
+        width: 1280,
+        height: 720,
+      },
+      {
+        src: "/contoh/ppt-judul.webp",
+        alt: "Contoh slide judul presentasi dengan watermark CONTOH",
+        label: "Slide judul",
+        width: 1280,
+        height: 720,
+      },
+    ],
   },
 ];
 
