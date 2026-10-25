@@ -9,8 +9,8 @@ import {
   getOrder,
   setOrderStatus,
 } from "@/lib/db";
-import { getPackage } from "@/lib/packages";
 import { generateTrackingCode } from "@/lib/tracking";
+import { validateOrderFields } from "@/lib/validation";
 import type { CreateOrderInput, Order } from "@/lib/types";
 import { isAdmin } from "@/lib/auth";
 import { recordAuthEvent } from "@/lib/audit";
@@ -25,32 +25,21 @@ export async function createOrderAction(
   _prevState: CreateOrderState,
   formData: FormData,
 ): Promise<CreateOrderState> {
-  const packageId = String(formData.get("package_id") ?? "");
-  const pkg = getPackage(packageId);
-  if (!pkg) return { error: "Paket yang dipilih tidak valid." };
-
-  const title = String(formData.get("title") ?? "").trim();
-  const deadline = String(formData.get("deadline") ?? "").trim();
-  const contact = String(formData.get("client_contact") ?? "").trim();
-
-  if (!title) return { error: "Judul atau topik wajib diisi." };
-  if (!deadline) return { error: "Tenggat waktu wajib diisi." };
-  if (!contact) {
-    return {
-      error:
-        "Nomor WhatsApp wajib diisi supaya kami bisa mengirim draf dan progres.",
-    };
-  }
-
-  const deadlineDate = new Date(`${deadline}T23:59:59`);
-  if (Number.isNaN(deadlineDate.getTime())) {
-    return { error: "Format tenggat waktu tidak valid." };
-  }
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  if (deadlineDate < today) {
-    return { error: "Tenggat waktu tidak boleh sudah lewat." };
-  }
+  const validated = validateOrderFields(
+    {
+      package_id: String(formData.get("package_id") ?? ""),
+      title: String(formData.get("title") ?? ""),
+      deadline: String(formData.get("deadline") ?? ""),
+      client_name: String(formData.get("client_name") ?? ""),
+      client_contact: String(formData.get("client_contact") ?? ""),
+      instructions: String(formData.get("instructions") ?? ""),
+      sources: String(formData.get("sources") ?? ""),
+      length: String(formData.get("length") ?? ""),
+      notes: String(formData.get("notes") ?? ""),
+    },
+    new Date(),
+  );
+  if (!validated.ok) return { error: validated.error };
 
   const { ipHash, userAgent } = await getRequestMeta();
   const rate = await checkRateLimit(`order:${ipHash}`, 5, 60 * 60);
@@ -67,17 +56,7 @@ export async function createOrderAction(
     };
   }
 
-  const order = await createOrderWithTrackingCode({
-    package_id: pkg.id,
-    title,
-    deadline,
-    client_name: String(formData.get("client_name") ?? ""),
-    client_contact: contact,
-    instructions: String(formData.get("instructions") ?? ""),
-    sources: String(formData.get("sources") ?? ""),
-    length: String(formData.get("length") ?? ""),
-    notes: String(formData.get("notes") ?? ""),
-  });
+  const order = await createOrderWithTrackingCode(validated.value);
 
   revalidatePath("/admin");
   redirect(`/pesan/${order.id}?baru=1`);
