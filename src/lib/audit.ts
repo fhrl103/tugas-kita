@@ -7,7 +7,9 @@ export type AuthEventType =
   | "login_success"
   | "login_failed"
   | "login_blocked"
-  | "order_blocked";
+  | "order_blocked"
+  | "tracking_failed"
+  | "tracking_blocked";
 
 export interface AuthEvent {
   id: string;

@@ -98,6 +98,22 @@ describe("penyimpanan pesanan lokal", () => {
     );
   });
 
+  it("mencari pesanan berdasarkan kode pelacakan", async () => {
+    const tracked = await db.createOrder({
+      ...baseInput("standar"),
+      tracking_code: "TK-AB2345",
+    });
+    await db.createOrder(baseInput("hemat"));
+
+    expect((await db.getOrderByTrackingCode("TK-AB2345"))?.id).toBe(tracked.id);
+    expect(await db.getOrderByTrackingCode("TK-ZZ9999")).toBeNull();
+  });
+
+  it("pesanan tanpa kode pelacakan tidak ikut terbaca lewat kode", async () => {
+    await db.createOrder(baseInput("hemat"));
+    expect(await db.getOrderByTrackingCode("")).toBeNull();
+  });
+
   it("menolak paket yang tidak dikenal", async () => {
     await expect(
       db.createOrder({

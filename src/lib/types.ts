@@ -17,6 +17,7 @@ export interface StatusEvent {
 
 export interface Order {
   id: string;
+  tracking_code: string | null;
   created_at: string;
   package_id: PackageId;
   title: string;
@@ -37,6 +38,7 @@ export interface Order {
 }
 
 export interface CreateOrderInput {
+  tracking_code?: string | null;
   package_id: PackageId;
   title: string;
   deadline: string;

@@ -89,12 +89,26 @@ export default async function OrderStatusPage({
       </Link>
 
       {baru === "1" ? (
-        <div className="mt-6 flex items-start gap-3 rounded-xl bg-emerald-50 px-4 py-3.5 text-sm text-emerald-800 ring-1 ring-inset ring-emerald-200">
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-          <p>
-            Pesanan berhasil dibuat. Simpan halaman ini untuk memantau status
-            pesananmu.
-          </p>
+        <div className="mt-6 space-y-2 rounded-xl bg-emerald-50 px-4 py-3.5 text-sm text-emerald-800 ring-1 ring-inset ring-emerald-200">
+          <div className="flex items-start gap-3">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+            <p>
+              Pesanan berhasil dibuat. Simpan kode pelacakan di bawah ini untuk
+              mengecek status pesananmu di halaman{" "}
+              <Link href="/lacak" className="font-semibold underline">
+                Lacak pesanan
+              </Link>
+              .
+            </p>
+          </div>
+          {order.tracking_code ? (
+            <p className="pl-7">
+              Kode pelacakan:{" "}
+              <span className="font-mono text-base font-bold tracking-wider">
+                {order.tracking_code}
+              </span>
+            </p>
+          ) : null}
         </div>
       ) : null}
 
