@@ -8,15 +8,23 @@ import {
   Layers,
   MessageCircle,
   PenLine,
+  Quote,
   Search,
   ShieldCheck,
   Sparkles,
   Wallet,
 } from "lucide-react";
+import { Suspense } from "react";
 import { PackageCard } from "@/components/package-card";
 import { ActionLink } from "@/components/ui/action-link";
 import { focusRing, pressable } from "@/components/ui/styles";
-import { PACKAGES } from "@/lib/packages";
+import { getPackage, PACKAGES } from "@/lib/packages";
+import { CompletedCount } from "./_components/completed-count";
+import { ExampleGallery } from "./_components/example-gallery";
+import {
+  LANDING_EXAMPLES,
+  LANDING_TESTIMONIALS,
+} from "./_lib/landing-content";
 
 const steps = [
   {
@@ -85,6 +93,92 @@ const faqs = [
   },
 ];
 
+// Badge popularitas di data paket tidak punya dasar data, jadi tidak ditampilkan
+// di landing. Data paket asli tetap dipakai oleh halaman lain.
+const LANDING_PACKAGES = PACKAGES.map((pkg) => ({ ...pkg, badge: undefined }));
+
+function PaymentNote({
+  testId,
+  className = "",
+}: {
+  testId: string;
+  className?: string;
+}) {
+  return (
+    <div
+      data-testid={testId}
+      className={`flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3.5 text-sm text-amber-950 ${className}`}
+    >
+      <Wallet
+        className="mt-0.5 h-4 w-4 shrink-0 text-amber-700"
+        aria-hidden="true"
+      />
+      <p className="leading-relaxed">
+        <strong className="font-bold">Tanpa bayar di awal.</strong> Bayar
+        setelah draf setengah jadi dikirim.
+      </p>
+    </div>
+  );
+}
+
+function TestimonialsSection() {
+  if (LANDING_TESTIMONIALS.length === 0) return null;
+
+  return (
+    <section
+      id="testimoni"
+      className="scroll-mt-20 border-y border-slate-900/10 bg-white/60 py-16 sm:py-20"
+    >
+      <div className="mx-auto max-w-6xl px-5">
+        <div className="max-w-2xl">
+          <span className="text-xs font-bold uppercase tracking-widest text-amber-600">
+            Testimoni
+          </span>
+          <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+            Cerita dari yang sudah memesan
+          </h2>
+          <p className="mt-3 text-slate-600">
+            Kutipan di bawah hanya ditampilkan setelah ada testimoni asli dan
+            izin dari pemberinya.
+          </p>
+        </div>
+
+        <div className="mt-10 grid gap-4 md:grid-cols-2">
+          {LANDING_TESTIMONIALS.map((testimonial) => {
+            const packageName = testimonial.packageId
+              ? getPackage(testimonial.packageId)?.name
+              : undefined;
+
+            return (
+              <figure
+                key={`${testimonial.name}-${testimonial.quote}`}
+                className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+              >
+                <Quote
+                  className="h-5 w-5 text-amber-500"
+                  aria-hidden="true"
+                />
+                <blockquote className="mt-4 text-sm leading-relaxed text-slate-700">
+                  “{testimonial.quote}”
+                </blockquote>
+                <figcaption className="mt-5 border-t border-slate-100 pt-4">
+                  <p className="text-sm font-bold text-slate-900">
+                    {testimonial.name}
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {testimonial.context}
+                    {packageName ? ` · ${packageName}` : ""}
+                  </p>
+                </figcaption>
+              </figure>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function HomePage() {
   return (
     <>
@@ -123,6 +217,11 @@ export default function HomePage() {
               setelah draf setengah jadi dikirim.
             </p>
 
+            <PaymentNote
+              testId="payment-note-hero"
+              className="mt-6 max-w-xl"
+            />
+
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <ActionLink
                 href="/pesan"
@@ -157,6 +256,10 @@ export default function HomePage() {
                 </li>
               ))}
             </ul>
+
+            <Suspense fallback={null}>
+              <CompletedCount />
+            </Suspense>
           </div>
 
           {/* Mock progress card */}
@@ -168,7 +271,7 @@ export default function HomePage() {
             <div className="relative rounded-2xl border border-slate-200 bg-white p-5 shadow-xl">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-slate-500">
-                  Pesanan #TK-1024
+                  Ilustrasi alur pesanan
                 </span>
                 <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-800">
                   Setengah jadi
@@ -269,7 +372,7 @@ export default function HomePage() {
           </div>
 
           <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {PACKAGES.map((pkg) => (
+            {LANDING_PACKAGES.map((pkg) => (
               <PackageCard key={pkg.id} pkg={pkg} />
             ))}
           </div>
@@ -336,6 +439,40 @@ export default function HomePage() {
           </ol>
         </div>
       </section>
+
+      {/* Examples */}
+      <section id="contoh-hasil" className="scroll-mt-20 py-16 sm:py-20">
+        <div className="mx-auto max-w-6xl px-5">
+          <div className="max-w-2xl">
+            <span className="text-xs font-bold uppercase tracking-widest text-amber-600">
+              Contoh hasil
+            </span>
+            <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+              Contoh Hasil
+            </h2>
+            <p className="mt-3 text-slate-600">
+              Contoh makalah dan slide PPT di bawah dibuat sendiri untuk
+              memperlihatkan format, tata letak, dan kerapian. Bukan hasil
+              pesanan tertentu.
+            </p>
+          </div>
+
+          <div className="mt-10">
+            <ExampleGallery examples={LANDING_EXAMPLES} />
+          </div>
+
+          <div className="mx-auto mt-6 max-w-3xl rounded-xl border border-slate-200 bg-white px-4 py-3 text-center text-xs leading-relaxed text-slate-500">
+            <p className="text-pretty">
+              Contoh format dan kualitas, bukan hasil pesanan tertentu. Semua
+              contoh diberi watermark CONTOH. Klik gambar untuk melihat lebih
+              besar. Preview hanya menampilkan sebagian halaman/slide; dokumen
+              lengkap tidak disediakan.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <TestimonialsSection />
 
       {/* Trust section */}
       <section className="py-16 sm:py-20">
