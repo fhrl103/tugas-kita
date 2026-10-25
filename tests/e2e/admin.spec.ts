@@ -72,3 +72,49 @@ test("admin dapat login dan menjalankan seluruh alur pesanan", async ({
   await expect(page.getByText("Selesai", { exact: true }).first()).toBeVisible();
   await expect(page.getByText(/1\s*\/\s*2\s*terpakai/)).toBeVisible();
 });
+
+test("tombol update WhatsApp mengikuti status pesanan", async ({ page }) => {
+  const { title, path } = await createOrder(page);
+
+  await login(page);
+  await expect(page).toHaveURL(/\/admin$/);
+
+  await page.goto(adminOrderPath(path));
+  await expect(page.getByText(title)).toBeVisible();
+
+  const updateLink = page.getByRole("link", { name: "Kirim update via WA" });
+  const decodedHref = async () =>
+    decodeURIComponent((await updateLink.getAttribute("href")) ?? "");
+
+  await expect(updateLink).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Mulai kerjakan" }).click();
+  await expect(updateLink).toBeVisible();
+  await expect(updateLink).toHaveAttribute(
+    "href",
+    /^https:\/\/wa\.me\/6281234567890\?text=/,
+  );
+  await expect(updateLink).toHaveAttribute("target", "_blank");
+  await expect(updateLink).toHaveAttribute("rel", /noopener/);
+  await expect.poll(decodedHref).toContain("sedang kami kerjakan");
+
+  await page
+    .getByRole("button", { name: "Tandai draf setengah dikirim" })
+    .click();
+  await expect.poll(decodedHref).toContain(
+    "Pembayaran dilakukan setelah Anda puas",
+  );
+
+  await page.getByRole("button", { name: "Konfirmasi pembayaran" }).click();
+  await expect.poll(decodedHref).toContain("sudah kami terima");
+
+  await page.getByRole("button", { name: "Masuk revisi" }).click();
+  await expect(updateLink).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Tandai selesai" }).click();
+  await expect.poll(decodedHref).toContain("ulasan singkat");
+  const selesaiText = await decodedHref();
+  expect(selesaiText).toContain("nama disamarkan");
+  expect(selesaiText).toMatch(/TK-[A-Z2-9]{6}/);
+  expect(selesaiText).toContain("/lacak");
+});
