@@ -11,42 +11,15 @@ interface LocalBucket {
   resetAt: number;
 }
 
-// Fallback untuk development tanpa Supabase (per-proses).
+// Fallback per-proses: dipakai saat Supabase tidak dikonfigurasi atau saat
+// fungsi RPC gagal, supaya proteksi tidak hilang sama sekali.
 const localBuckets = new Map<string, LocalBucket>();
 
-/**
- * Menghitung pemakaian rate limit secara atomik.
- * Di production memakai fungsi Postgres `consume_rate_limit`;
- * tanpa Supabase memakai bucket in-memory.
- */
-export async function checkRateLimit(
+function checkLocalRateLimit(
   key: string,
   limit: number,
   windowSeconds: number,
-): Promise<RateLimitResult> {
-  const supabase = getSupabaseClient();
-
-  if (supabase) {
-    const { data, error } = await supabase.rpc("consume_rate_limit", {
-      p_key: key,
-      p_limit: limit,
-      p_window_seconds: windowSeconds,
-    });
-
-    if (error) {
-      // Jangan memblokir seluruh pengguna ketika infrastruktur bermasalah.
-      console.error("[rate-limit] RPC gagal:", error.message);
-      return { allowed: true, remaining: limit, retryAfterSeconds: 0 };
-    }
-
-    const row = Array.isArray(data) ? data[0] : data;
-    return {
-      allowed: Boolean(row?.allowed),
-      remaining: Number(row?.remaining ?? 0),
-      retryAfterSeconds: Number(row?.retry_after_seconds ?? 0),
-    };
-  }
-
+): RateLimitResult {
   const now = Date.now();
   const bucket = localBuckets.get(key);
 
@@ -66,16 +39,57 @@ export async function checkRateLimit(
   };
 }
 
-export async function resetRateLimit(key: string): Promise<void> {
+/**
+ * Menghitung pemakaian rate limit secara atomik.
+ * Di production memakai fungsi Postgres `consume_rate_limit`.
+ *
+ * Kalau RPC gagal, penghitungan jatuh ke bucket in-memory (per-proses),
+ * bukan fail-open: gangguan database tidak boleh mematikan proteksi
+ * brute force login, pembuatan pesanan, maupun pencarian kode.
+ */
+export async function checkRateLimit(
+  key: string,
+  limit: number,
+  windowSeconds: number,
+): Promise<RateLimitResult> {
   const supabase = getSupabaseClient();
 
   if (supabase) {
-    const { error } = await supabase.from("rate_limits").delete().eq("key", key);
+    const { data, error } = await supabase.rpc("consume_rate_limit", {
+      p_key: key,
+      p_limit: limit,
+      p_window_seconds: windowSeconds,
+    });
+
     if (error) {
-      console.error("[rate-limit] reset gagal:", error.message);
+      console.error(
+        "[rate-limit] RPC gagal, memakai bucket lokal:",
+        error.message,
+      );
+      return checkLocalRateLimit(key, limit, windowSeconds);
     }
-    return;
+
+    const row = Array.isArray(data) ? data[0] : data;
+    return {
+      allowed: Boolean(row?.allowed),
+      remaining: Number(row?.remaining ?? 0),
+      retryAfterSeconds: Number(row?.retry_after_seconds ?? 0),
+    };
   }
 
+  return checkLocalRateLimit(key, limit, windowSeconds);
+}
+
+export async function resetRateLimit(key: string): Promise<void> {
+  // Selalu bersihkan bucket lokal: bisa jadi hitungan terakhir memakai
+  // fallback saat RPC gagal.
   localBuckets.delete(key);
+
+  const supabase = getSupabaseClient();
+  if (!supabase) return;
+
+  const { error } = await supabase.from("rate_limits").delete().eq("key", key);
+  if (error) {
+    console.error("[rate-limit] reset gagal:", error.message);
+  }
 }

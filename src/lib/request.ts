@@ -9,8 +9,11 @@ export interface RequestMeta {
 
 const DEFAULT_TRUSTED_PROXY_HOPS = 1;
 const UNTRUSTED_IP = "unknown";
+const MIN_SECRET_LENGTH = 16;
+const UNHASHED_IP = "unconfigured";
 
 let warnedUntrustedIp = false;
+let warnedMissingSecret = false;
 
 /**
  * Jumlah proxy tepercaya langsung di depan aplikasi. Nilai tidak valid
@@ -70,6 +73,20 @@ function warnUntrustedIpOnce(): void {
   );
 }
 
+function hashSecret(): string | null {
+  const secret = process.env.SESSION_SECRET;
+  if (!secret || secret.length < MIN_SECRET_LENGTH) return null;
+  return secret;
+}
+
+function warnMissingSecretOnce(): void {
+  if (warnedMissingSecret) return;
+  warnedMissingSecret = true;
+  console.warn(
+    "[request] SESSION_SECRET tidak valid; IP tidak disamarkan dan semua request memakai bucket rate limit bersama.",
+  );
+}
+
 /**
  * Mengambil IP dari header platform/proxy dan menyimpannya sebagai hash.
  * IP mentah tidak pernah disimpan di database/log.
@@ -79,11 +96,19 @@ export async function getRequestMeta(): Promise<RequestMeta> {
   const ip = resolveClientIp(headerList);
   if (ip === UNTRUSTED_IP) warnUntrustedIpOnce();
 
-  const secret = process.env.SESSION_SECRET || "dev-secret";
-  const ipHash = createHash("sha256")
-    .update(`${ip}:${secret}`)
-    .digest("hex")
-    .slice(0, 16);
+  const secret = hashSecret();
+  if (!secret) warnMissingSecretOnce();
+
+  // Tanpa secret yang valid, hash IP memakai konstanta publik sehingga bisa
+  // dibalik untuk seluruh ruang IPv4. Lebih aman tidak menurunkan hash sama
+  // sekali: semua request berbagi bucket dan audit log mencatat penanda yang
+  // jelas, bukan pseudonim yang menyesatkan.
+  const ipHash = secret
+    ? createHash("sha256")
+        .update(`${ip}:${secret}`)
+        .digest("hex")
+        .slice(0, 16)
+    : UNHASHED_IP;
 
   return {
     ipHash,

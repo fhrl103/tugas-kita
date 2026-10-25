@@ -71,6 +71,9 @@ setiap Pull Request (`.github/workflows/test.yml`).
 - **Rate limit login**: maksimal 5 percobaan per 15 menit per IP. Percobaan
   berlebih diblokir sementara.
 - **Rate limit pesanan**: maksimal 5 pesanan per jam per IP.
+- **Rate limit tidak fail-open**: kalau RPC `consume_rate_limit` gagal,
+  hitungan jatuh ke bucket in-memory per-proses, bukan mengizinkan semua
+  request. Reset rate limit membersihkan bucket lokal dan baris database.
 - **IP tepercaya**: IP klien hanya diambil dari `x-vercel-forwarded-for`
   ketika berjalan di Vercel, atau dari `x-forwarded-for` yang dihitung dari
   kanan sebanyak `TRUSTED_PROXY_HOPS` (default 1). `x-real-ip` dan entri XFF
@@ -82,8 +85,10 @@ setiap Pull Request (`.github/workflows/test.yml`).
 - **Session versioning**: token berisi versi turunan dari password. Mengganti
   `ADMIN_PASSWORD` otomatis membatalkan semua sesi lama.
 - **Audit log**: percobaan login (berhasil/gagal/diblokir) dan pemblokiran
-  pesanan dicatat di tabel `auth_logs`. IP disimpan sebagai hash, bukan IP
-  mentah. Ringkasan aktivitas terakhir tampil di dashboard admin.
+  pesanan dicatat di tabel `auth_logs`. IP disimpan sebagai hash memakai
+  `SESSION_SECRET`, bukan IP mentah; tanpa secret yang valid, IP tidak
+  disamarkan dan semua request berbagi bucket rate limit. Ringkasan
+  aktivitas terakhir tampil di dashboard admin.
 - **2FA TOTP (opsional)**: aktifkan dengan `ADMIN_TOTP_SECRET`. Login lalu
   meminta password + kode 6 digit dari Google Authenticator/Authy/1Password.
   Setiap kode hanya bisa dipakai sekali (replay ditolak lewat tabel
