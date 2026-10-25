@@ -6,6 +6,7 @@ import {
   phoneLast4,
   phoneLast4Matches,
   toPublicOrderView,
+  trackingCodeMatches,
 } from "@/lib/tracking";
 import type { Order } from "@/lib/types";
 
@@ -106,6 +107,21 @@ describe("phoneLast4Matches", () => {
     expect(phoneLast4Matches("081234567890", "789")).toBe(false);
     expect(phoneLast4Matches("081234567890", "78901")).toBe(false);
     expect(phoneLast4Matches("081234567890", "")).toBe(false);
+  });
+});
+
+describe("trackingCodeMatches", () => {
+  it("cocok untuk kode yang sama walau format input berbeda", () => {
+    expect(trackingCodeMatches("TK-7K3P9Q", "TK-7K3P9Q")).toBe(true);
+    expect(trackingCodeMatches("TK-7K3P9Q", "tk7k3p9q")).toBe(true);
+    expect(trackingCodeMatches("TK-7K3P9Q", "7k3p9q")).toBe(true);
+  });
+
+  it("menolak kode lain, kode kosong, dan kode tanpa tracking", () => {
+    expect(trackingCodeMatches("TK-7K3P9Q", "TK-7K3P9R")).toBe(false);
+    expect(trackingCodeMatches("TK-7K3P9Q", "")).toBe(false);
+    expect(trackingCodeMatches(null, "TK-7K3P9Q")).toBe(false);
+    expect(trackingCodeMatches("bukan-kode", "TK-7K3P9Q")).toBe(false);
   });
 });
 

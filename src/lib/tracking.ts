@@ -47,6 +47,21 @@ export function phoneLast4Matches(contact: string, input: string): boolean {
   return timingSafeEqual(Buffer.from(given), Buffer.from(expected));
 }
 
+/**
+ * Membandingkan kode tersimpan dengan input secara timing-safe. Keduanya
+ * dinormalisasi dulu agar "tk7k3p9q" tetap cocok dengan "TK-7K3P9Q".
+ */
+export function trackingCodeMatches(
+  storedCode: string | null,
+  input: string,
+): boolean {
+  const expected = storedCode ? normalizeTrackingCode(storedCode) : null;
+  const given = normalizeTrackingCode(input);
+  if (!expected || !given) return false;
+  if (expected.length !== given.length) return false;
+  return timingSafeEqual(Buffer.from(expected), Buffer.from(given));
+}
+
 export interface PublicOrderView {
   trackingCode: string;
   title: string;
