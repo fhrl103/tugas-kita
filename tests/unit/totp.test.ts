@@ -1,6 +1,6 @@
 import { Secret, TOTP } from "otpauth";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getTotpStatus, verifyTotpCode } from "@/lib/totp";
+import { getTotpStatus, isTotpRequired, verifyTotpCode } from "@/lib/totp";
 
 const SECRET = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
 
@@ -43,6 +43,27 @@ describe("getTotpStatus", () => {
 
   it("enabled jika secret valid", () => {
     expect(getTotpStatus()).toBe("enabled");
+  });
+});
+
+describe("isTotpRequired", () => {
+  it("wajib di production", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    expect(isTotpRequired()).toBe(true);
+  });
+
+  it("tidak wajib di luar production", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    expect(isTotpRequired()).toBe(false);
+
+    vi.stubEnv("NODE_ENV", "test");
+    expect(isTotpRequired()).toBe(false);
+  });
+
+  it("bisa dimatikan eksplisit untuk server pengujian otomatis", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("ADMIN_REQUIRE_2FA", "false");
+    expect(isTotpRequired()).toBe(false);
   });
 });
 

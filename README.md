@@ -28,8 +28,9 @@ npm run dev
 Buka `http://localhost:3000`.
 
 - Admin: `http://localhost:3000/admin`
-- Login admin memakai `ADMIN_PASSWORD`. Tidak ada password default: jika
-  variabel itu kosong, login ditolak (fail-closed).
+- Login admin memakai `ADMIN_PASSWORD` (minimal 16 karakter). Tidak ada
+  password default: jika variabel itu kosong atau terlalu pendek, login
+  ditolak (fail-closed).
 
 ## Pengujian
 
@@ -46,10 +47,11 @@ Pertama kali, pasang browser Playwright:
 npx playwright install chromium
 ```
 
-E2E memakai dua server production lokal (port 3100 dan 3101) dengan
+E2E memakai tiga server production lokal (port 3100, 3101, dan 3102) dengan
 `.data` terpisah di direktori temp, bukan database production. Skenario yang
 diuji: pembuatan pesanan, status publik, login admin, seluruh transisi status,
-kuota revisi, 2FA, cookie sesi, dan security headers.
+kuota revisi, 2FA, penolakan login saat 2FA belum dikonfigurasi di production,
+cookie sesi, dan security headers.
 
 CI GitHub Actions menjalankan lint, type check, unit test, build, dan E2E pada
 setiap Pull Request (`.github/workflows/test.yml`).
@@ -66,8 +68,10 @@ setiap Pull Request (`.github/workflows/test.yml`).
 
 ## Keamanan admin
 
-- **Fail-closed**: tanpa `ADMIN_PASSWORD` dan `SESSION_SECRET` (minimal 16
-  karakter), login tidak bisa dipakai sama sekali.
+- **Fail-closed**: tanpa `ADMIN_PASSWORD` (minimal 16 karakter) dan
+  `SESSION_SECRET` (minimal 16 karakter), login tidak bisa dipakai sama
+  sekali. Password lebih pendek dianggap belum dikonfigurasi, bukan dipakai
+  apa adanya.
 - **Rate limit login**: maksimal 5 percobaan per 15 menit per IP. Percobaan
   berlebih diblokir sementara.
 - **Rate limit pesanan**: maksimal 5 pesanan per jam per IP.
@@ -89,10 +93,14 @@ setiap Pull Request (`.github/workflows/test.yml`).
   `SESSION_SECRET`, bukan IP mentah; tanpa secret yang valid, IP tidak
   disamarkan dan semua request berbagi bucket rate limit. Ringkasan
   aktivitas terakhir tampil di dashboard admin.
-- **2FA TOTP (opsional)**: aktifkan dengan `ADMIN_TOTP_SECRET`. Login lalu
-  meminta password + kode 6 digit dari Google Authenticator/Authy/1Password.
-  Setiap kode hanya bisa dipakai sekali (replay ditolak lewat tabel
-  `totp_state` dan fungsi `consume_totp_step`).
+- **2FA TOTP wajib di production**: `ADMIN_TOTP_SECRET` harus terisi.
+  Selama `NODE_ENV=production` dan secret kosong, login admin ditolak
+  seluruhnya (fail-closed) dan alasannya dicatat di audit log — password saja
+  tidak cukup untuk dashboard admin. Login lalu meminta password + kode 6
+  digit dari Google Authenticator/Authy/1Password. Setiap kode hanya bisa
+  dipakai sekali (replay ditolak lewat tabel `totp_state` dan fungsi
+  `consume_totp_step`). `ADMIN_REQUIRE_2FA=false` hanya untuk server E2E dan
+  tidak boleh diset di deployment nyata.
 - **Security headers**: HSTS, CSP, `X-Frame-Options: DENY`,
   `X-Content-Type-Options: nosniff`, `Referrer-Policy`, dan
   `Permissions-Policy` dipasang lewat `next.config.ts`. Header `X-Powered-By`
@@ -133,6 +141,8 @@ event berumur maksimal 90 hari.
 
 ### Mengaktifkan 2FA
 
+2FA wajib di production, jadi lakukan ini sebelum deploy pertama:
+
 ```bash
 npm run totp:setup
 ```
@@ -141,9 +151,12 @@ Scan QR yang muncul, lalu simpan nilai `ADMIN_TOTP_SECRET` dari output ke
 `.env.local` dan Environment Variables Vercel. Restart/redeploy. Saat login,
 masukkan password diikuti kode 6 digit.
 
-Jika perangkat 2FA hilang, hapus `ADMIN_TOTP_SECRET` di Vercel untuk
-menonaktifkan 2FA sementara, login, lalu setup ulang. Jangan menyimpan secret
-di repository.
+Di development (`NODE_ENV` bukan `production`) 2FA tetap opsional, supaya
+pengembangan lokal tidak terganggu.
+
+Jika perangkat 2FA hilang, login akan terkunci sampai secret diganti: jalankan
+`npm run totp:setup` lagi, perbarui `ADMIN_TOTP_SECRET` di Vercel, lalu
+deploy ulang. Jangan menyimpan secret di repository.
 
 Untuk database yang sudah berjalan, terapkan migrasi:
 
@@ -194,10 +207,11 @@ Gabungkan lewat Pull Request setelah build dan pengujian lokal lolos.
    | --- | --- |
    | `SUPABASE_URL` | URL project Supabase |
    | `SUPABASE_SERVICE_ROLE_KEY` | Service role key (server only) |
-   | `ADMIN_PASSWORD` | Password dashboard admin |
-   | `SESSION_SECRET` | String acak panjang untuk cookie sesi |
+   | `ADMIN_PASSWORD` | Password dashboard admin (minimal 16 karakter; wajib) |
+   | `SESSION_SECRET` | String acak panjang untuk cookie sesi (minimal 16 karakter) |
    | `TRUSTED_PROXY_HOPS` | Jumlah proxy tepercaya di depan aplikasi (default 1; tidak perlu diisi di Vercel) |
-   | `ADMIN_TOTP_SECRET` | Secret 2FA dari `npm run totp:setup` (opsional) |
+   | `ADMIN_TOTP_SECRET` | Secret 2FA dari `npm run totp:setup` (wajib di production) |
+   | `ADMIN_REQUIRE_2FA` | `false` hanya untuk pengujian otomatis; jangan diset di production |
    | `BANK_NAME` | Nama bank untuk instruksi transfer |
    | `BANK_ACCOUNT` | Nomor rekening |
    | `ACCOUNT_NAME` | Nama pemilik rekening |
