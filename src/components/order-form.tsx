@@ -72,6 +72,7 @@ export function OrderForm({
               name="title"
               type="text"
               required
+              maxLength={200}
               placeholder="Contoh: Pengaruh media sosial terhadap minat belajar mahasiswa"
               className={inputClass}
             />
@@ -99,6 +100,7 @@ export function OrderForm({
               id="length"
               name="length"
               type="text"
+              maxLength={100}
               placeholder="Contoh: 10–15 halaman"
               className={inputClass}
             />
@@ -112,6 +114,7 @@ export function OrderForm({
               id="client_name"
               name="client_name"
               type="text"
+              maxLength={100}
               placeholder="Nama atau panggilan"
               className={inputClass}
             />
@@ -127,11 +130,12 @@ export function OrderForm({
               type="tel"
               required
               inputMode="tel"
+              maxLength={20}
               placeholder="08xxxxxxxxxx"
               className={inputClass}
             />
             <p className="mt-1 text-xs text-slate-500">
-              Dipakai untuk mengirim draf setengah jadi dan progres pesanan.
+              Format 08xxxxxxxxxx. Dipakai untuk mengirim draf setengah jadi dan progres pesanan.
             </p>
           </div>
         </div>
@@ -145,6 +149,7 @@ export function OrderForm({
             id="instructions"
             name="instructions"
             rows={3}
+            maxLength={5000}
             placeholder="Rubrik, format khusus, atau catatan dari dosen."
             className={inputClass}
           />
@@ -159,6 +164,7 @@ export function OrderForm({
             id="sources"
             name="sources"
             rows={3}
+            maxLength={5000}
             placeholder="Daftar referensi atau kutipan yang wajib dipakai."
             className={inputClass}
           />
@@ -173,6 +179,7 @@ export function OrderForm({
             id="notes"
             name="notes"
             rows={2}
+            maxLength={2000}
             placeholder="Hal lain yang perlu kami tahu."
             className={inputClass}
           />
