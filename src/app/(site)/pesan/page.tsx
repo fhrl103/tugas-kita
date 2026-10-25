@@ -3,6 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { ArrowLeft } from "lucide-react";
 import { OrderForm } from "@/components/order-form";
+import { focusRing } from "@/components/ui/styles";
 
 export const metadata: Metadata = {
   title: "Pesan layanan",
@@ -31,7 +32,7 @@ export default async function PesanPage({
     <div className="mx-auto max-w-6xl px-5 py-12 sm:py-16">
       <Link
         href="/"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition hover:text-slate-900"
+        className={`inline-flex items-center gap-1.5 rounded-sm text-sm font-medium text-slate-500 transition hover:text-slate-900 active:opacity-60 motion-reduce:transition-none ${focusRing}`}
       >
         <ArrowLeft className="h-4 w-4" />
         Kembali ke beranda

@@ -1,5 +1,4 @@
 import { expect, test } from "@playwright/test";
-import { createOrder } from "./helpers";
 
 test.use({ extraHTTPHeaders: { "x-forwarded-for": "198.51.100.31" } });
 

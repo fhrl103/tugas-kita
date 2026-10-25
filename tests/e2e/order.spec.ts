@@ -3,6 +3,24 @@ import { createOrder } from "./helpers";
 
 test.use({ extraHTTPHeaders: { "x-forwarded-for": "198.51.100.21" } });
 
+test("CTA pesan sekarang membuka formulir pesanan", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Pesan sekarang" }).first().click();
+
+  await expect(page).toHaveURL(/\/pesan$/);
+  await expect(
+    page.getByRole("heading", { name: "Pesan layanan" }),
+  ).toBeVisible();
+});
+
+test("kartu paket membuka formulir dengan paket terpilih", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Pilih paket Makalah Plus" }).click();
+
+  await expect(page).toHaveURL(/\/pesan\?paket=plus$/);
+  await expect(page.locator("#package_id")).toHaveValue("plus");
+});
+
 test("client dapat membuat pesanan lalu melihat statusnya", async ({ page }) => {
   const { title, path } = await createOrder(page);
 

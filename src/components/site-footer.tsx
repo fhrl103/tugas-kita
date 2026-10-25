@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { Logo } from "./logo";
 
+const linkClass =
+  "rounded-sm transition hover:text-white active:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/60 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950";
+
 export function SiteFooter() {
   return (
     <footer className="mt-20 border-t border-slate-900/10 bg-slate-950 text-slate-300">
@@ -23,22 +26,22 @@ export function SiteFooter() {
           <h4 className="text-sm font-semibold text-white">Layanan</h4>
           <ul className="mt-3 space-y-2 text-sm text-slate-400">
             <li>
-              <Link className="transition hover:text-white" href="/#paket">
+              <Link className={linkClass} href="/#paket">
                 Makalah Hemat
               </Link>
             </li>
             <li>
-              <Link className="transition hover:text-white" href="/#paket">
+              <Link className={linkClass} href="/#paket">
                 Makalah Standar
               </Link>
             </li>
             <li>
-              <Link className="transition hover:text-white" href="/#paket">
+              <Link className={linkClass} href="/#paket">
                 Makalah Plus
               </Link>
             </li>
             <li>
-              <Link className="transition hover:text-white" href="/#paket">
+              <Link className={linkClass} href="/#paket">
                 PPT dari Makalah
               </Link>
             </li>
@@ -49,22 +52,22 @@ export function SiteFooter() {
           <h4 className="text-sm font-semibold text-white">Informasi</h4>
           <ul className="mt-3 space-y-2 text-sm text-slate-400">
             <li>
-              <Link className="transition hover:text-white" href="/#cara-kerja">
+              <Link className={linkClass} href="/#cara-kerja">
                 Cara kerja
               </Link>
             </li>
             <li>
-              <Link className="transition hover:text-white" href="/#faq">
+              <Link className={linkClass} href="/#faq">
                 FAQ
               </Link>
             </li>
             <li>
-              <Link className="transition hover:text-white" href="/pesan">
+              <Link className={linkClass} href="/pesan">
                 Pesan sekarang
               </Link>
             </li>
             <li>
-              <Link className="transition hover:text-white" href="/admin">
+              <Link className={linkClass} href="/admin">
                 Area pengelola
               </Link>
             </li>

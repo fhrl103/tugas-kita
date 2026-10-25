@@ -6,6 +6,7 @@ import { isAdmin } from "@/lib/auth";
 import { getTotpStatus } from "@/lib/totp";
 import { LoginForm } from "@/components/admin/login-form";
 import { Logo } from "@/components/logo";
+import { focusRing } from "@/components/ui/styles";
 
 export const metadata: Metadata = {
   title: "Masuk admin",
@@ -47,7 +48,7 @@ export default async function AdminLoginPage() {
         <p className="mt-5 text-center text-sm text-slate-500">
           <Link
             href="/"
-            className="font-medium text-slate-700 transition hover:text-slate-900 hover:underline"
+            className={`rounded-sm font-medium text-slate-700 transition hover:text-slate-900 hover:underline active:opacity-60 motion-reduce:transition-none ${focusRing}`}
           >
             ← Kembali ke situs
           </Link>

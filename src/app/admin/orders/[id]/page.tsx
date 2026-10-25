@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { AdminHeader } from "@/components/admin/admin-header";
 import { StatusBadge } from "@/components/status-badge";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { focusRing } from "@/components/ui/styles";
 import {
   addRevisionAction,
   setStatusAction,
@@ -94,7 +96,7 @@ export default async function AdminOrderPage({
       <main className="mx-auto max-w-6xl px-5 py-8">
         <Link
           href="/admin"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition hover:text-slate-900"
+          className={`inline-flex items-center gap-1.5 rounded-sm text-sm font-medium text-slate-500 transition hover:text-slate-900 active:opacity-60 motion-reduce:transition-none ${focusRing}`}
         >
           <ArrowLeft className="h-4 w-4" />
           Kembali ke dashboard
@@ -158,7 +160,7 @@ export default async function AdminOrderPage({
                       href={waHref(order.client_contact)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-emerald-700 hover:underline"
+                      className={`inline-flex items-center gap-1 rounded-sm text-emerald-700 hover:underline active:opacity-60 ${focusRing}`}
                     >
                       <MessageCircle className="h-3.5 w-3.5" />
                       {order.client_contact}
@@ -246,9 +248,9 @@ export default async function AdminOrderPage({
                     <form key={status} action={setStatusAction}>
                       <input type="hidden" name="id" value={order.id} />
                       <input type="hidden" name="status" value={status} />
-                      <button
-                        type="submit"
-                        className={`w-full rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
+                      <SubmitButton
+                        pendingLabel="Memproses..."
+                        className={`w-full rounded-xl px-4 py-2.5 text-sm font-semibold ${
                           status === "dibatalkan"
                             ? "border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
                             : index === 0
@@ -257,7 +259,7 @@ export default async function AdminOrderPage({
                         }`}
                       >
                         {ACTION_LABEL[status]}
-                      </button>
+                      </SubmitButton>
                     </form>
                   ))
                 )}
@@ -300,24 +302,24 @@ export default async function AdminOrderPage({
               <div className="mt-4 space-y-2">
                 <form action={addRevisionAction}>
                   <input type="hidden" name="id" value={order.id} />
-                  <button
-                    type="submit"
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+                  <SubmitButton
+                    pendingLabel="Menambah..."
+                    icon={<Plus className="h-4 w-4" aria-hidden="true" />}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100"
                   >
-                    <Plus className="h-4 w-4" />
                     Tambah 1 kuota (Rp10.000)
-                  </button>
+                  </SubmitButton>
                 </form>
                 <form action={consumeRevisionAction}>
                   <input type="hidden" name="id" value={order.id} />
-                  <button
-                    type="submit"
+                  <SubmitButton
+                    pendingLabel="Mencatat..."
+                    icon={<Minus className="h-4 w-4" aria-hidden="true" />}
                     disabled={order.revisions_used >= order.revisions_quota}
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100"
                   >
-                    <Minus className="h-4 w-4" />
                     Catat 1 revisi terpakai
-                  </button>
+                  </SubmitButton>
                 </form>
               </div>
             </section>

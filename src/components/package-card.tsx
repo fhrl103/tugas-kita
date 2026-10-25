@@ -1,11 +1,11 @@
-import Link from "next/link";
-import { Check } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
+import { ActionLink } from "@/components/ui/action-link";
 import { formatRupiah, type ServicePackage } from "@/lib/packages";
 
 export function PackageCard({ pkg }: { pkg: ServicePackage }) {
   return (
     <div
-      className={`relative flex h-full flex-col rounded-2xl border bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${
+      className={`group relative flex h-full flex-col rounded-2xl border bg-white p-6 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${
         pkg.highlight
           ? "border-amber-300 ring-2 ring-amber-200/70"
           : "border-slate-200"
@@ -43,20 +43,26 @@ export function PackageCard({ pkg }: { pkg: ServicePackage }) {
         ))}
       </ul>
 
-      <Link
-        href={`/pesan?paket=${pkg.id}`}
-        className={`mt-auto block pt-6 text-center text-sm font-semibold`}
-      >
-        <span
-          className={`block rounded-xl px-4 py-2.5 transition ${
+      <div className="mt-auto pt-6">
+        <ActionLink
+          href={`/pesan?paket=${pkg.id}`}
+          aria-label={`Pilih paket ${pkg.name}`}
+          pendingLabel="Membuka..."
+          icon={
+            <ArrowRight
+              className="h-4 w-4 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
+              aria-hidden="true"
+            />
+          }
+          className={`w-full rounded-xl px-4 py-2.5 text-sm font-semibold ${
             pkg.highlight
               ? "bg-slate-900 text-white hover:bg-slate-800"
-              : "border border-slate-300 text-slate-800 hover:border-slate-400 hover:bg-slate-50"
+              : "border border-slate-300 bg-white text-slate-800 hover:border-slate-400 hover:bg-slate-50"
           }`}
         >
           Pilih paket
-        </span>
-      </Link>
+        </ActionLink>
+      </div>
     </div>
   );
 }

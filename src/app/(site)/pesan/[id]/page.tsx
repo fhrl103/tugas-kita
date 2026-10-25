@@ -15,6 +15,7 @@ import { formatRupiah, getPackage } from "@/lib/packages";
 import { StatusBadge } from "@/components/status-badge";
 import { StatusTimeline } from "@/components/status-timeline";
 import { OrderAccessForm } from "@/components/order-access-form";
+import { focusRing } from "@/components/ui/styles";
 
 
 export const metadata: Metadata = {
@@ -67,7 +68,7 @@ export default async function OrderStatusPage({
       <div className="mx-auto max-w-xl px-5 py-12 sm:py-16">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition hover:text-slate-900"
+          className={`inline-flex items-center gap-1.5 rounded-sm text-sm font-medium text-slate-500 transition hover:text-slate-900 active:opacity-60 motion-reduce:transition-none ${focusRing}`}
         >
           <ArrowLeft className="h-4 w-4" />
           Kembali ke beranda
@@ -89,7 +90,10 @@ export default async function OrderStatusPage({
         <p className="mt-4 text-xs leading-relaxed text-slate-500">
           Kode pelacakan dikirim saat pesanan dibuat. Kalau kodenya hilang,
           hubungi kami lewat WhatsApp dari halaman{" "}
-          <Link href="/lacak" className="font-semibold underline">
+          <Link
+            href="/lacak"
+            className={`rounded-sm font-semibold underline active:opacity-60 ${focusRing}`}
+          >
             Lacak pesanan
           </Link>
           .
@@ -125,7 +129,7 @@ export default async function OrderStatusPage({
     <div className="mx-auto max-w-6xl px-5 py-12 sm:py-16">
       <Link
         href="/"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition hover:text-slate-900"
+        className={`inline-flex items-center gap-1.5 rounded-sm text-sm font-medium text-slate-500 transition hover:text-slate-900 active:opacity-60 motion-reduce:transition-none ${focusRing}`}
       >
         <ArrowLeft className="h-4 w-4" />
         Kembali ke beranda
@@ -138,7 +142,10 @@ export default async function OrderStatusPage({
             <p>
               Pesanan berhasil dibuat. Simpan kode pelacakan di bawah ini untuk
               mengecek status pesananmu di halaman{" "}
-              <Link href="/lacak" className="font-semibold underline">
+              <Link
+                href="/lacak"
+                className={`rounded-sm font-semibold underline active:opacity-60 ${focusRing}`}
+              >
                 Lacak pesanan
               </Link>
               .
@@ -349,7 +356,7 @@ export default async function OrderStatusPage({
               href={waLink}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700"
+              className={`mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition duration-150 hover:bg-emerald-700 active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 ${focusRing}`}
             >
               <MessageCircle className="h-4 w-4" />
               Hubungi via WhatsApp

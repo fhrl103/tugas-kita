@@ -32,11 +32,15 @@ export function OrderForm({
   return (
     <form
       action={formAction}
+      aria-busy={pending}
       className="grid items-start gap-8 lg:grid-cols-[1fr_340px]"
     >
       <div className="space-y-6">
         {state?.error ? (
-          <div className="flex items-start gap-2 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700 ring-1 ring-inset ring-rose-200">
+          <div
+            role="alert"
+            className="tk-fade-in flex items-start gap-2 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700 ring-1 ring-inset ring-rose-200"
+          >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <p>{state.error}</p>
           </div>
@@ -188,10 +192,11 @@ export function OrderForm({
         <button
           type="submit"
           disabled={pending}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+          aria-busy={pending}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white shadow-sm transition duration-150 hover:bg-slate-800 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/30 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100 motion-reduce:transition-none motion-reduce:active:scale-100 sm:w-auto"
         >
           {pending ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />
           ) : (
             <Send className="h-4 w-4" />
           )}
@@ -206,7 +211,11 @@ export function OrderForm({
       </div>
 
       <aside className="lg:sticky lg:top-24">
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div
+          key={selected.id}
+          aria-live="polite"
+          className="tk-fade-in rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+        >
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
             Ringkasan paket
           </p>
