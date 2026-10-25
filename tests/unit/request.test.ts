@@ -96,6 +96,20 @@ describe("getRequestMeta", () => {
     expect(meta.ipHash).toBe(await hashFor("unknown"));
   });
 
+  it("tidak menurunkan hash IP tanpa SESSION_SECRET yang valid", async () => {
+    headerStore.set("x-forwarded-for", "203.0.113.2");
+    vi.stubEnv("SESSION_SECRET", "");
+
+    const first = await getRequestMeta();
+    expect(first.ipHash).toBe("unconfigured");
+
+    headerStore.set("x-forwarded-for", "198.51.100.7");
+    expect((await getRequestMeta()).ipHash).toBe("unconfigured");
+
+    vi.stubEnv("SESSION_SECRET", "pendek");
+    expect((await getRequestMeta()).ipHash).toBe("unconfigured");
+  });
+
   it("hash stabil untuk IP yang sama dan berubah jika secret berubah", async () => {
     headerStore.set("x-forwarded-for", "203.0.113.9");
 
