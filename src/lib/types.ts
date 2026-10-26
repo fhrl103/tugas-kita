@@ -1,3 +1,5 @@
+import type { AttachmentMime } from "./attachments";
+
 export type PackageId = "hemat" | "standar" | "plus" | "ppt";
 
 export type OrderStatus =
@@ -13,6 +15,15 @@ export interface StatusEvent {
   status: OrderStatus;
   at: string;
   note?: string;
+}
+
+export interface OrderAttachment {
+  id: string;
+  name: string;
+  mime_type: AttachmentMime;
+  size: number;
+  storage_path: string;
+  created_at: string;
 }
 
 export interface Order {
@@ -35,9 +46,11 @@ export interface Order {
   payment_confirmed_at: string | null;
   half_sent_at: string | null;
   history: StatusEvent[];
+  attachments: OrderAttachment[];
 }
 
 export interface CreateOrderInput {
+  id?: string;
   tracking_code?: string | null;
   package_id: PackageId;
   title: string;
@@ -48,4 +61,5 @@ export interface CreateOrderInput {
   sources?: string;
   length?: string;
   notes?: string;
+  attachments?: OrderAttachment[];
 }

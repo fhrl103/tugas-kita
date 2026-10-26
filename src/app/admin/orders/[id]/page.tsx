@@ -14,6 +14,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { AdminHeader } from "@/components/admin/admin-header";
+import { AdminOrderAttachments } from "@/components/admin/order-attachments";
 import { StatusBadge } from "@/components/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { focusRing } from "@/components/ui/styles";
@@ -251,6 +252,11 @@ export default async function AdminOrderPage({
                 ) : null}
               </dl>
             </section>
+
+            <AdminOrderAttachments
+              orderId={order.id}
+              attachments={order.attachments}
+            />
 
             <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
               <div className="flex items-center gap-2">

@@ -59,6 +59,10 @@ const AUTH_EVENT_META: Record<string, { label: string; tone: string }> = {
     label: "Pesanan diblokir",
     tone: "bg-rose-50 text-rose-700 ring-rose-200",
   },
+  attachment_blocked: {
+    label: "Unggah lampiran diblokir",
+    tone: "bg-rose-50 text-rose-700 ring-rose-200",
+  },
   tracking_failed: {
     label: "Lacak gagal",
     tone: "bg-amber-50 text-amber-700 ring-amber-200",

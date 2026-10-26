@@ -4,9 +4,15 @@ import { randomUUID } from "crypto";
 import type {
   CreateOrderInput,
   Order,
+  OrderAttachment,
   OrderStatus,
   StatusEvent,
 } from "./types";
+import {
+  ATTACHMENT_LIMITS,
+  attachmentExtension,
+  isAttachmentMime,
+} from "./attachments";
 import { getPackage } from "./packages";
 import { getSupabaseClient } from "./supabase";
 
@@ -20,6 +26,101 @@ const DATA_FILE = path.join(DATA_DIR, "orders.json");
 
 let lock: Promise<unknown> = Promise.resolve();
 
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function normalizeAttachment(value: unknown): OrderAttachment | null {
+  if (!value || typeof value !== "object") return null;
+  const attachment = value as Record<string, unknown>;
+
+  if (
+    typeof attachment.id !== "string" ||
+    !UUID_PATTERN.test(attachment.id)
+  ) {
+    return null;
+  }
+  if (
+    typeof attachment.name !== "string" ||
+    attachment.name.length === 0 ||
+    attachment.name.length > 200
+  ) {
+    return null;
+  }
+  if (
+    typeof attachment.mime_type !== "string" ||
+    !isAttachmentMime(attachment.mime_type)
+  ) {
+    return null;
+  }
+  if (
+    typeof attachment.size !== "number" ||
+    !Number.isInteger(attachment.size) ||
+    attachment.size <= 0 ||
+    attachment.size > ATTACHMENT_LIMITS.maxFileBytes
+  ) {
+    return null;
+  }
+
+  const mime = attachment.mime_type as OrderAttachment["mime_type"];
+
+  if (typeof attachment.storage_path !== "string") return null;
+  const pathParts = attachment.storage_path.split("/");
+  if (
+    pathParts.length !== 3 ||
+    pathParts[0] !== "orders" ||
+    !UUID_PATTERN.test(pathParts[1])
+  ) {
+    return null;
+  }
+
+  const fileName = pathParts[2];
+  const extensionAt = fileName.lastIndexOf(".");
+  if (extensionAt <= 0) return null;
+  if (
+    fileName.slice(0, extensionAt).toLowerCase() !==
+    attachment.id.toLowerCase()
+  ) {
+    return null;
+  }
+  if (
+    fileName.slice(extensionAt + 1).toLowerCase() !==
+    attachmentExtension(mime)
+  ) {
+    return null;
+  }
+
+  if (typeof attachment.created_at !== "string") return null;
+
+  return {
+    id: attachment.id,
+    name: attachment.name,
+    mime_type: mime,
+    size: attachment.size,
+    storage_path: attachment.storage_path,
+    created_at: attachment.created_at,
+  };
+}
+
+function normalizeAttachments(value: unknown): OrderAttachment[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map(normalizeAttachment)
+    .filter((attachment): attachment is OrderAttachment => attachment !== null);
+}
+
+/**
+ * Data lama (sebelum fitur lampiran) tidak punya field attachments. Bentuk
+ * apa pun yang tidak valid dibuang supaya halaman admin tidak crash.
+ */
+function normalizeOrder(order: Order): Order {
+  return {
+    ...order,
+    attachments: normalizeAttachments(
+      (order as Order & { attachments?: unknown }).attachments,
+    ),
+  };
+}
+
 function withLock<T>(fn: () => Promise<T>): Promise<T> {
   const run = lock.then(fn, fn);
   lock = run.then(
@@ -32,7 +133,8 @@ function withLock<T>(fn: () => Promise<T>): Promise<T> {
 async function readLocal(): Promise<Order[]> {
   try {
     const raw = await fs.readFile(DATA_FILE, "utf8");
-    return JSON.parse(raw) as Order[];
+    const parsed = JSON.parse(raw) as Order[];
+    return parsed.map(normalizeOrder);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
     throw error;
@@ -58,7 +160,7 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
 
   const now = nowIso();
   const order: Order = {
-    id: randomUUID(),
+    id: input.id ?? randomUUID(),
     tracking_code: input.tracking_code ?? null,
     created_at: now,
     package_id: pkg.id,
@@ -83,6 +185,7 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
         note: "Pesanan dibuat dan menunggu dikerjakan.",
       },
     ],
+    attachments: normalizeAttachments(input.attachments),
   };
 
   if (supabase) {
@@ -107,7 +210,7 @@ export async function getOrder(id: string): Promise<Order | null> {
       .eq("id", id)
       .maybeSingle();
     if (error) throw new Error(error.message);
-    return (data as Order | null) ?? null;
+    return data ? normalizeOrder(data as Order) : null;
   }
 
   const orders = await readLocal();
@@ -124,7 +227,7 @@ export async function getOrderByTrackingCode(
       .eq("tracking_code", code)
       .maybeSingle();
     if (error) throw new Error(error.message);
-    return (data as Order | null) ?? null;
+    return data ? normalizeOrder(data as Order) : null;
   }
 
   const orders = await readLocal();
@@ -138,7 +241,7 @@ export async function listOrders(): Promise<Order[]> {
       .select("*")
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
-    return (data as Order[]) ?? [];
+    return ((data as Order[] | null) ?? []).map(normalizeOrder);
   }
 
   const orders = await readLocal();
@@ -160,7 +263,7 @@ async function mutateOrder(
       .select("*")
       .single();
     if (error) throw new Error(error.message);
-    return data as Order;
+    return normalizeOrder(data as Order);
   }
 
   return withLock(async () => {

@@ -34,6 +34,7 @@ function sampleOrder(overrides: Partial<Order> = {}): Order {
       { status: "baru", at: "2026-01-01T00:00:00.000Z", note: "Dibuat." },
       { status: "diproses", at: "2026-01-02T00:00:00.000Z", note: "Internal." },
     ],
+    attachments: [],
     ...overrides,
   };
 }

@@ -8,6 +8,7 @@ export type AuthEventType =
   | "login_failed"
   | "login_blocked"
   | "order_blocked"
+  | "attachment_blocked"
   | "tracking_failed"
   | "tracking_blocked";
 

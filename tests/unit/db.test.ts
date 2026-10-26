@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -65,6 +65,40 @@ describe("penyimpanan pesanan lokal", () => {
 
     const orders = await db.listOrders();
     expect(orders.map((order) => order.id)).toEqual([second.id, first.id]);
+  });
+
+  it("menyimpan dan membaca metadata lampiran", async () => {
+    const attachment = {
+      id: "11111111-1111-4111-8111-111111111111",
+      name: "rubrik.pdf",
+      mime_type: "application/pdf" as const,
+      size: 2048,
+      storage_path:
+        "orders/22222222-2222-4222-8222-222222222222/11111111-1111-4111-8111-111111111111.pdf",
+      created_at: "2026-01-01T00:00:00.000Z",
+    };
+
+    const order = await db.createOrder({
+      ...baseInput("standar"),
+      id: "22222222-2222-4222-8222-222222222222",
+      attachments: [attachment],
+    });
+
+    expect(order.attachments).toEqual([attachment]);
+    expect((await db.getOrder(order.id))?.attachments).toEqual([attachment]);
+    expect((await db.listOrders())[0].attachments).toEqual([attachment]);
+  });
+
+  it("menormalkan pesanan lama tanpa lampiran valid menjadi array kosong", async () => {
+    const order = await db.createOrder(baseInput("hemat"));
+    const file = join(dataDir, "orders.json");
+    const raw = JSON.parse(await readFile(file, "utf8")) as Array<
+      Record<string, unknown>
+    >;
+    raw[0].attachments = [{ id: "rusak" }, null, "bukan-lampiran"];
+    await writeFile(file, JSON.stringify(raw), "utf8");
+
+    expect((await db.getOrder(order.id))?.attachments).toEqual([]);
   });
 
   it("mencatat waktu draf setengah dan konfirmasi pembayaran", async () => {
