@@ -72,7 +72,7 @@ const TEMPLATE_BUILDERS: Record<
     `${greeting(context)}, pesanan ${context.packageName} dengan kode ${context.trackingCode} sedang kami kerjakan. Kami akan mengabari lagi setelah draf siap.${footer(context)}`,
 
   setengah_jadi: (context) =>
-    `${greeting(context)}, draf setengah jadi untuk pesanan ${context.packageName} (${context.trackingCode}) sudah siap dilihat. Silakan cek drafnya dulu. Pembayaran dilakukan setelah Anda puas dengan draf tersebut.${footer(context)}`,
+    `${greeting(context)}, draf setengah jadi untuk pesanan ${context.packageName} (${context.trackingCode}) sudah tersedia. Selesaikan pembayaran untuk mendapatkan dokumen lengkapnya.${footer(context)}`,
 
   dibayar: (context) =>
     `${greeting(context)}, pembayaran untuk pesanan ${context.packageName} (${context.trackingCode}) sudah kami terima. Pesanan akan kami lanjutkan ke tahap final.${footer(context)}`,

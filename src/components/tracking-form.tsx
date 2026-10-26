@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { AlertCircle, CheckCircle2, Loader2, Search } from "lucide-react";
 import { trackOrderAction, type TrackingState } from "@/actions/tracking";
+import { PaymentSection } from "@/components/payment-section";
 import { StatusBadge } from "@/components/status-badge";
 import { formatRupiah } from "@/lib/packages";
 import { STATUS_META } from "@/lib/status";
@@ -143,6 +144,8 @@ export function TrackingForm() {
               </li>
             ))}
           </ol>
+
+          <PaymentSection view={order.payment} />
         </section>
       ) : null}
     </div>

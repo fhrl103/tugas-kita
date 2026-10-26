@@ -102,7 +102,7 @@ test("tombol update WhatsApp mengikuti status pesanan", async ({ page }) => {
     .getByRole("button", { name: "Tandai draf setengah dikirim" })
     .click();
   await expect.poll(decodedHref).toContain(
-    "Pembayaran dilakukan setelah Anda puas",
+    "Selesaikan pembayaran untuk mendapatkan dokumen lengkapnya",
   );
 
   await page.getByRole("button", { name: "Konfirmasi pembayaran" }).click();
