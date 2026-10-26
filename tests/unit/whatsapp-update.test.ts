@@ -64,10 +64,13 @@ describe("buildWhatsAppUpdateMessage", () => {
     },
   );
 
-  it("setengah_jadi menyebut draf siap dan pembayaran setelah klien puas", () => {
+  it("setengah_jadi meminta pembayaran untuk dokumen lengkap", () => {
     const message = buildWhatsAppUpdateMessage("setengah_jadi", context);
-    expect(message).toContain("sudah siap dilihat");
-    expect(message).toContain("Pembayaran dilakukan setelah Anda puas");
+    expect(message).toContain("sudah tersedia");
+    expect(message).toContain(
+      "Selesaikan pembayaran untuk mendapatkan dokumen lengkapnya",
+    );
+    expect(message).not.toContain("puas dengan draf");
   });
 
   it("selesai meminta ulasan dan izin menampilkan dengan nama disamarkan", () => {
