@@ -26,7 +26,7 @@ async function fillOrderForm(page: Page, title: string): Promise<void> {
   await page.fill("#deadline", futureDate());
   await page.fill("#client_contact", "081234567890");
   await page.fill("#client_name", "Client Lampiran");
-  await page.fill("#length", "12 halaman");
+  await page.fill("#pages", "12");
 }
 
 async function submitOrder(page: Page): Promise<string> {

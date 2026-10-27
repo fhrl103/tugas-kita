@@ -1,8 +1,11 @@
 import { ArrowRight, Check } from "lucide-react";
 import { ActionLink } from "@/components/ui/action-link";
-import { formatRupiah, type ServicePackage } from "@/lib/packages";
+import { activePromo, formatRupiah, type ServicePackage } from "@/lib/packages";
+import { packagePricingNotes } from "@/lib/pricing";
 
 export function PackageCard({ pkg }: { pkg: ServicePackage }) {
+  const promo = activePromo(pkg);
+
   return (
     <div
       className={`group relative flex h-full flex-col rounded-2xl border bg-white p-6 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${
@@ -20,14 +23,30 @@ export function PackageCard({ pkg }: { pkg: ServicePackage }) {
       <h3 className="text-lg font-bold text-slate-900">{pkg.name}</h3>
       <p className="mt-1 text-sm text-slate-500">{pkg.tagline}</p>
 
-      <div className="mt-4 flex items-baseline gap-1.5">
+      <div className="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <span className="text-3xl font-extrabold tracking-tight text-slate-900">
           {formatRupiah(pkg.price)}
         </span>
+        {promo ? (
+          <span className="text-base font-medium text-slate-400 line-through">
+            {formatRupiah(promo.compareAtPrice)}
+          </span>
+        ) : null}
       </div>
+      {promo ? (
+        <p className="mt-1.5 inline-flex rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-emerald-800">
+          {promo.label}
+        </p>
+      ) : null}
       <p className="mt-1 text-xs font-medium text-slate-500">
         Termasuk {pkg.revisions}× revisi
       </p>
+
+      <ul className="mt-3 space-y-1 text-[11px] leading-relaxed text-slate-500">
+        {packagePricingNotes(pkg).map((note) => (
+          <li key={note}>{note}</li>
+        ))}
+      </ul>
 
       <p className="mt-4 rounded-xl bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600">
         <span className="font-semibold text-slate-700">Cocok untuk:</span>{" "}

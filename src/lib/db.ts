@@ -5,6 +5,7 @@ import type {
   CreateOrderInput,
   Order,
   OrderAttachment,
+  OrderPricing,
   OrderStatus,
   StatusEvent,
 } from "./types";
@@ -13,7 +14,7 @@ import {
   attachmentExtension,
   isAttachmentMime,
 } from "./attachments";
-import { getPackage } from "./packages";
+import { getPackage, REVISION_ADDON_PRICE, formatRupiah } from "./packages";
 import { getSupabaseClient } from "./supabase";
 
 const TABLE = "orders";
@@ -108,15 +109,66 @@ function normalizeAttachments(value: unknown): OrderAttachment[] {
     .filter((attachment): attachment is OrderAttachment => attachment !== null);
 }
 
+function isNonNegativeInteger(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0;
+}
+
 /**
- * Data lama (sebelum fitur lampiran) tidak punya field attachments. Bentuk
- * apa pun yang tidak valid dibuang supaya halaman admin tidak crash.
+ * Memeriksa rincian harga tersimpan. Rincian yang tidak konsisten dengan
+ * total (kolom `price`) dibuang supaya UI selalu bisa menampilkan satu angka
+ * yang benar: nominal `price` tanpa rincian, bukan dua angka bertabrakan.
+ */
+export function normalizePricing(
+  value: unknown,
+  expectedTotal: number | null = null,
+): OrderPricing | null {
+  if (!value || typeof value !== "object") return null;
+  const pricing = value as Record<string, unknown>;
+
+  if (!isNonNegativeInteger(pricing.base_price)) return null;
+  if (!isNonNegativeInteger(pricing.page_surcharge)) return null;
+  if (!isNonNegativeInteger(pricing.rush_surcharge)) return null;
+  if (!isNonNegativeInteger(pricing.total)) return null;
+
+  if (
+    pricing.base_price + pricing.page_surcharge + pricing.rush_surcharge !==
+    pricing.total
+  ) {
+    return null;
+  }
+
+  if (expectedTotal !== null && pricing.total !== expectedTotal) return null;
+
+  if (pricing.pages !== null) {
+    if (!isNonNegativeInteger(pricing.pages) || pricing.pages <= 0) return null;
+  }
+
+  if (typeof pricing.rush !== "boolean") return null;
+
+  return {
+    base_price: pricing.base_price,
+    page_surcharge: pricing.page_surcharge,
+    rush_surcharge: pricing.rush_surcharge,
+    pages: pricing.pages === null ? null : pricing.pages,
+    rush: pricing.rush,
+    total: pricing.total,
+  };
+}
+
+/**
+ * Data lama (sebelum fitur lampiran dan rincian harga) tidak punya field
+ * attachments/pricing. Bentuk apa pun yang tidak valid dibuang supaya halaman
+ * admin tidak crash dan pesanan lama tetap tampil dengan harganya sendiri.
  */
 function normalizeOrder(order: Order): Order {
   return {
     ...order,
     attachments: normalizeAttachments(
       (order as Order & { attachments?: unknown }).attachments,
+    ),
+    pricing: normalizePricing(
+      (order as Order & { pricing?: unknown }).pricing,
+      order.price,
     ),
   };
 }
@@ -159,6 +211,12 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
   if (!pkg) throw new Error("Paket tidak dikenal.");
 
   const now = nowIso();
+  // Rincian harga selalu dihitung server (validateOrderFields). Kalau rincian
+  // yang valid ada, totalnya menjadi harga final; kalau tidak, harga katalog
+  // paket dipakai supaya pesanan tanpa rincian tetap punya nominal.
+  const pricing = normalizePricing(input.pricing ?? null, input.price ?? null);
+  const price = pricing ? pricing.total : (input.price ?? pkg.price);
+
   const order: Order = {
     id: input.id ?? randomUUID(),
     tracking_code: input.tracking_code ?? null,
@@ -172,7 +230,8 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
     sources: input.sources?.trim() ?? "",
     length: input.length?.trim() ?? "",
     notes: input.notes?.trim() ?? "",
-    price: pkg.price,
+    price,
+    pricing,
     status: "baru",
     revisions_quota: pkg.revisions,
     revisions_used: 0,
@@ -306,7 +365,7 @@ export async function addRevisionQuota(
     order.history.push({
       status: order.status,
       at: nowIso(),
-      note: `Kuota revisi ditambah ${amount} (add-on Rp10.000/revisi).`,
+      note: `Kuota revisi ditambah ${amount} (add-on ${formatRupiah(REVISION_ADDON_PRICE)}/revisi).`,
     });
     return order;
   });

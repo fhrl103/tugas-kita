@@ -12,7 +12,8 @@ import { getOrder } from "@/lib/db";
 import { hasOrderAccess } from "@/lib/order-access";
 import { getPaymentConfig } from "@/lib/payment-config";
 import { getPaymentView, toWaNumber } from "@/lib/payment";
-import { formatRupiah, getPackage } from "@/lib/packages";
+import { getPackage } from "@/lib/packages";
+import { PriceBreakdown, PricingFlags } from "@/components/price-breakdown";
 import { PaymentSection } from "@/components/payment-section";
 import { StatusBadge } from "@/components/status-badge";
 import { StatusTimeline } from "@/components/status-timeline";
@@ -109,6 +110,11 @@ export default async function OrderStatusPage({
 
   const pkg = getPackage(order.package_id);
   const shortId = order.id.slice(0, 8).toUpperCase();
+  const pageUnit = pkg?.pageUnit ?? "halaman";
+  const quantity =
+    order.pricing?.pages != null
+      ? { label: `Jumlah ${pageUnit}`, value: `${order.pricing.pages} ${pageUnit}` }
+      : { label: "Panjang tulisan", value: order.length || "-" };
 
   const paymentConfig = getPaymentConfig();
   const paymentView = getPaymentView(order, paymentConfig, shortId);
@@ -161,6 +167,7 @@ export default async function OrderStatusPage({
           Pesanan #{shortId}
         </h1>
         <StatusBadge status={order.status} />
+        <PricingFlags pricing={order.pricing} />
       </div>
       <p className="mt-2 text-sm text-slate-600">{order.title}</p>
 
@@ -221,10 +228,10 @@ export default async function OrderStatusPage({
               </div>
               <div>
                 <dt className="text-xs font-medium text-slate-500">
-                  Panjang tulisan
+                  {quantity.label}
                 </dt>
                 <dd className="mt-0.5 text-sm text-slate-900">
-                  {order.length || "-"}
+                  {quantity.value}
                 </dd>
               </div>
               <div>
@@ -278,11 +285,12 @@ export default async function OrderStatusPage({
             <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">
               Ringkasan
             </h2>
-            <div className="mt-3 flex items-baseline justify-between">
-              <span className="text-sm text-slate-600">Total</span>
-              <span className="text-2xl font-extrabold tracking-tight text-slate-900">
-                {formatRupiah(order.price)}
-              </span>
+            <div className="mt-3">
+              <PriceBreakdown
+                pricing={order.pricing}
+                total={order.price}
+                pageUnit={pkg?.pageUnit ?? "halaman"}
+              />
             </div>
             <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
               <span>Kuota revisi</span>

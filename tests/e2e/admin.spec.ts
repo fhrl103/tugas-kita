@@ -53,7 +53,7 @@ test("admin dapat login dan menjalankan seluruh alur pesanan", async ({
   await expect(quotaCard).toContainText(/0\s*\/\s*1/);
 
   await page
-    .getByRole("button", { name: "Tambah 1 kuota (Rp10.000)" })
+    .getByRole("button", { name: /Tambah 1 kuota/ })
     .click();
   await expect(quotaCard).toContainText(/0\s*\/\s*2/);
 

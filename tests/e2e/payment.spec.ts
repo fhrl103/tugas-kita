@@ -59,7 +59,7 @@ test("bagian pembayaran muncul hanya pada status setengah_jadi", async ({
   await expect(
     page.getByRole("heading", { name: "Pembayaran" }),
   ).toBeVisible();
-  await expect(page.getByText(/50\.000/).first()).toBeVisible();
+  await expect(page.getByText(/30\.000/).first()).toBeVisible();
   await expect(page.getByText("Salin nomor rekening")).toBeVisible();
 
   const proofLink = page.getByRole("link", {
@@ -73,7 +73,7 @@ test("bagian pembayaran muncul hanya pada status setengah_jadi", async ({
   );
   expect(proofText).toContain(code);
   expect(proofText).toContain("Makalah Standar");
-  expect(proofText).toContain("50.000");
+  expect(proofText).toContain("30.000");
   expect(proofText).toContain("Bukti transfer terlampir.");
 
   await page.goto(path);

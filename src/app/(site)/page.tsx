@@ -18,7 +18,21 @@ import { Suspense } from "react";
 import { PackageCard } from "@/components/package-card";
 import { ActionLink } from "@/components/ui/action-link";
 import { focusRing, pressable } from "@/components/ui/styles";
-import { getPackage, PACKAGES } from "@/lib/packages";
+import {
+  activePromo,
+  formatRupiah,
+  getPackage,
+  lowestPackagePrice,
+  PACKAGES,
+  REVISION_ADDON_PRICE,
+} from "@/lib/packages";
+import {
+  computePricing,
+  PAGE_FEE_STEP,
+  PAGE_LIMITS,
+  RUSH_FEE_RATE,
+  RUSH_WINDOW_DAYS,
+} from "@/lib/pricing";
 import { CompletedCount } from "./_components/completed-count";
 import { ExampleGallery } from "./_components/example-gallery";
 import {
@@ -65,6 +79,18 @@ const steps = [
   },
 ];
 
+/**
+ * Teks promo diturunkan dari konfigurasi paket supaya tidak ada angka yang
+ * tertinggal saat harga atau promo diubah. Kalau promo Hemat dimatikan di
+ * `packages.ts`, pertanyaan FAQ-nya ikut hilang.
+ */
+const HEMAT = getPackage("hemat");
+const HEMAT_PROMO = HEMAT ? activePromo(HEMAT) : null;
+const HEMAT_PACKAGE_NAME = HEMAT?.name ?? "Makalah Hemat";
+const HEMAT_PROMO_ANSWER = HEMAT && HEMAT_PROMO
+  ? `Itu ${HEMAT_PROMO.label.toLowerCase()} yang sedang berlaku. Harga yang ditagih tetap ${formatRupiah(HEMAT.price)}; ${formatRupiah(HEMAT_PROMO.compareAtPrice)} hanya pembanding. Promo bisa dihentikan kapan saja, dan pesanan yang sudah dibuat tidak berubah harganya.`
+  : null;
+
 const faqs = [
   {
     question: "Apakah saya harus bayar di awal?",
@@ -79,7 +105,15 @@ const faqs = [
   {
     question: "Berapa kali saya bisa revisi?",
     answer:
-      "Makalah Hemat dan Standar mendapat 1× revisi, Makalah Plus 4× revisi, dan PPT 1× revisi. Kalau butuh tambahan, tersedia add-on revisi Rp10.000 per revisi.",
+      `Makalah Hemat dan Standar mendapat 1× revisi, Makalah Plus 4× revisi, dan PPT 1× revisi. Kalau butuh tambahan, tersedia add-on revisi ${formatRupiah(REVISION_ADDON_PRICE)} per revisi.`,
+  },
+  {
+    question: "Ada biaya tambahan selain harga paket?",
+    answer: `Ada dua, dan keduanya terlihat di form sebelum kamu kirim. Pertama, biaya halaman: sampai ${PAGE_LIMITS.freeUntil} halaman tanpa biaya tambahan, lalu naik bertahap +${formatRupiah(PAGE_FEE_STEP)} mulai ${PAGE_LIMITS.freeUntil + 1} halaman (paket PPT tidak kena biaya halaman). Kedua, biaya kilat ${Math.round(RUSH_FEE_RATE * 100)}% dari harga paket kalau tenggatmu ${RUSH_WINDOW_DAYS} hari atau kurang. Nominal final dihitung server dan tersimpan bersama pesanan, jadi tidak berubah setelahnya.`,
+  },
+  {
+    question: `Kenapa harga ${HEMAT_PACKAGE_NAME} lebih murah dari harga biasanya?`,
+    answer: HEMAT_PROMO_ANSWER,
   },
   {
     question: "Apakah file sumber ikut diberikan?",
@@ -91,11 +125,26 @@ const faqs = [
     answer:
       "Layanan ini berupa pendampingan penyusunan, pemeriksaan sumber, penyuntingan, dan perapian dokumen. Gunakan hasilnya secara bertanggung jawab dan sesuai ketentuan kampus masing-masing.",
   },
-];
+].filter((faq): faq is { question: string; answer: string } => faq.answer !== null);
 
 // Badge popularitas di data paket tidak punya dasar data, jadi tidak ditampilkan
 // di landing. Data paket asli tetap dipakai oleh halaman lain.
 const LANDING_PACKAGES = PACKAGES.map((pkg) => ({ ...pkg, badge: undefined }));
+
+/**
+ * Kartu ilustrasi di hero memakai perhitungan harga yang sama seperti form,
+ * jadi angkanya tidak bisa menyimpang saat harga paket berubah.
+ */
+const HERO_EXAMPLE_PAGES = 12;
+const HERO_EXAMPLE_TOTAL = (() => {
+  const pkg = getPackage("standar");
+  if (!pkg) return 0;
+  const result = computePricing(
+    { package_id: pkg.id, pages: HERO_EXAMPLE_PAGES, deadline: "2099-01-01" },
+    "2098-12-01",
+  );
+  return result.ok ? result.pricing.total : pkg.price;
+})();
 
 function PaymentNote({
   testId,
@@ -213,8 +262,9 @@ export default function HomePage() {
 
             <p className="mt-6 max-w-xl text-base leading-relaxed text-slate-600 sm:text-lg">
               Makalah, PPT, dan pendampingan tugas kuliah yang dikerjakan rapi,
-              terstruktur, dan sesuai arahan dosen. Mulai dari Rp30.000, bayar
-              setelah draf setengah jadi dikirim.
+              terstruktur, dan sesuai arahan dosen. Mulai dari{" "}
+              {formatRupiah(lowestPackagePrice())}, bayar setelah draf setengah
+              jadi dikirim.
             </p>
 
             <PaymentNote
@@ -324,7 +374,7 @@ export default function HomePage() {
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-slate-500">Total pembayaran</span>
                   <span className="text-sm font-bold text-slate-900">
-                    Rp50.000
+                    {formatRupiah(HERO_EXAMPLE_TOTAL)}
                   </span>
                 </div>
                 <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
@@ -381,12 +431,13 @@ export default function HomePage() {
             <p>
               Butuh revisi tambahan?{" "}
               <strong className="font-semibold text-slate-900">
-                +Rp10.000 per revisi
+                +{formatRupiah(REVISION_ADDON_PRICE)} per revisi
               </strong>{" "}
               — bisa ditambahkan kapan saja setelah pesanan dibuat.
             </p>
             <p className="text-slate-500">
-              Harga masih dalam tahap uji coba dan dapat berubah.
+              Harga masih dalam tahap uji coba dan dapat berubah; harga yang
+              ditagih adalah harga saat pesanan dibuat.
             </p>
           </div>
         </div>

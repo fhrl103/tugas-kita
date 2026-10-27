@@ -6,9 +6,12 @@ tanpa payment gateway (pembayaran manual di luar aplikasi).
 
 ## Fitur
 
-- **Landing page** dengan katalog paket: Makalah Hemat (Rp30.000), Makalah
-  Standar (Rp50.000), Makalah Plus (Rp75.000), dan PPT dari Makalah (Rp30.000).
-- **Form pemesanan** minimal: judul dan tenggat wajib; detail lain opsional.
+- **Landing page** dengan katalog paket: Makalah Hemat (Rp20.000, harga
+  perkenalan dari Rp30.000), Makalah Standar (Rp30.000), Makalah Plus
+  (Rp60.000), dan PPT dari Makalah (Rp15.000).
+- **Form pemesanan** minimal: judul, tenggat, dan jumlah halaman wajib; detail
+  lain opsional. Client melihat rincian harga (paket + biaya halaman + biaya
+  kilat) sebelum mengirim.
 - **Lampiran opsional**: client dapat mengunggah PDF, Word, atau gambar
   pendukung (maksimal 5 file, 4 MB per file, total 15 MB). File bersifat privat
   dan hanya bisa diunduh admin dari detail pesanan.
@@ -60,6 +63,83 @@ unduhan lampiran khusus admin.
 
 CI GitHub Actions menjalankan lint, type check, unit test, build, dan E2E pada
 setiap Pull Request (`.github/workflows/test.yml`).
+
+## Harga & biaya tambahan
+
+Semua aturan harga berada di **satu tempat** supaya tidak ada angka yang
+bisa berbeda antar halaman: `src/lib/packages.ts` (harga paket, promo,
+kebijakan per paket) dan `src/lib/pricing.ts` (batas, ambang, dan rumus
+perhitungan). Landing page, form, halaman status, `/lacak`, dan admin memakai
+fungsi yang sama.
+
+### Harga paket
+
+| Paket | Harga | Revisi | Biaya halaman | Biaya kilat |
+| --- | --- | --- | --- | --- |
+| Makalah Hemat | Rp20.000 | 1× | ya | +50% (Rp10.000) |
+| Makalah Standar | Rp30.000 | 1× | ya | +50% (Rp15.000) |
+| Makalah Plus | Rp60.000 | 4× | ya | tidak tersedia |
+| PPT dari Makalah | Rp15.000 | 1× | tidak (flat) | tidak ada tambahan |
+
+Add-on revisi tambahan tetap **Rp10.000 per revisi** dan dihitung manual oleh
+operator (tidak mengubah `price` pesanan).
+
+### Biaya halaman
+
+- Input jumlah halaman berupa **angka bulat**, maksimal 100. Di atas itu client
+  diarahkan menghubungi admin lewat WhatsApp.
+- Sampai **24 halaman**: tanpa biaya tambahan.
+- Mulai **25 halaman**: +Rp5.000, dengan kenaikan berikutnya di halaman 35, 40,
+  50, 55, 65, 70, 80, 85, 95, 100 (selang bergantian 10 dan 5). Tiap ambang
+  menambah Rp5.000.
+- Contoh: 24 → Rp0; 25–34 → Rp5.000; 35–39 → Rp10.000; 40–49 → Rp15.000;
+  50–54 → Rp20.000; 55–64 → Rp25.000; 100 → Rp55.000.
+- Paket PPT tidak kena biaya halaman ( harganya flat).
+
+### Biaya kilat
+
+- Pesanan disebut kilat kalau tenggat jatuh **paling lambat 1 hari setelah
+  tanggal pemesanan** (hari ini atau besok), dihitung per **hari kalender zona
+  waktu Asia/Jakarta**, bukan per 24 jam.
+- Besarnya **50% dari harga paket**: Hemat +Rp10.000, Standar +Rp15.000.
+- **Makalah Plus tidak menyediakan kilat**: kalau client memilih tenggat 1 hari
+  atau kurang, form menampilkan saran agar memperpanjang tenggat atau pindah ke
+  Hemat/Standar, dan server menolak pengiriman.
+- **PPT** menerima tenggat kilat tanpa biaya tambahan (kebijakan lama dipertahankan
+  karena spesifikasi hanya menyebut Hemat/Standar berbayar dan Plus ditolak).
+- Client selalu melihat alasan biaya kilat sebelum mengirim: catatan di kolom
+  tenggat, baris "Biaya kilat" di rincian harga, dan penjelasan singkat di
+  bawahnya.
+
+### Promo harga coret
+
+Harga coret hanyalah tampilan; yang ditagih selalu `price`. Konfigurasinya ada
+di paket (`promo: { enabled, label, compareAtPrice }`) dan dibaca lewat
+`activePromo()`, jadi:
+
+- mengganti label → ubah `promo.label` di `packages.ts`;
+- mematikan promo → `enabled: false` atau hapus properti `promo`;
+- promo otomatis tidak ditampilkan kalau `compareAtPrice <= price`.
+
+Kartu paket, ringkasan form, dan FAQ landing menurunkannya dari konfigurasi
+yang sama.
+
+### Harga tersimpan, bukan dihitung ulang saat tampil
+
+Saat pesanan dibuat, server menghitung rincian (`base_price`,
+`page_surcharge`, `rush_surcharge`, `pages`, `rush`, `total`) dan menyimpannya
+di kolom `orders.pricing` bersama `price = total`. Karena itu:
+
+- mengubah harga katalog kemudian **tidak** mengubah pesanan yang sudah ada;
+- admin, halaman status client, dan `/lacak` menampilkan angka yang sama dengan
+  yang dilihat client saat memesan;
+- pesanan lama (kolom `pricing` null) tetap tampil dengan nominal `price`-nya
+  sendiri, tanpa rincian;
+- konsistensi `total = base + halaman + kilat` dan `total = price` dijaga oleh
+  check constraint di database dan oleh normalisasi saat membaca data.
+
+Nominal pembayaran (halaman pembayaran, pesan WA bukti transfer) memakai
+`order.price`, yaitu total tersimpan tersebut.
 
 ## Supabase
 
@@ -208,8 +288,9 @@ npx supabase db push --linked
 
 Atau jalankan migrasi di `supabase/migrations/` secara berurutan di SQL
 Editor (`20261024120000_admin_hardening.sql` untuk rate limit & audit log,
-`20261025120000_security_retention.sql` untuk retensi, dan
-`20261026120000_order_attachments.sql` untuk lampiran). `supabase/schema.sql`
+`20261025120000_security_retention.sql` untuk retensi,
+`20261026120000_order_attachments.sql` untuk lampiran, dan
+`20261027120000_order_pricing.sql` untuk rincian harga). `supabase/schema.sql`
 sudah memuat semuanya untuk instalasi baru.
 
 ## Alur kerja branch
@@ -226,7 +307,9 @@ Gabungkan lewat Pull Request setelah build dan pengujian lokal lolos.
 
 ## Alur bisnis
 
-1. Client memesan lewat form (tanpa bayar di awal).
+1. Client memesan lewat form (tanpa bayar di awal). Server menghitung total:
+   harga paket + biaya halaman (kalau ada) + biaya kilat (kalau ada), lalu
+   menyimpan rinciannya bersama pesanan.
 2. Operator mengerjakan dan mengirim **draf setengah jadi** (bagian yang
    belum diisi dibuat placeholder), status menjadi `setengah_jadi`.
 3. Client melakukan pembayaran manual dan mengirim bukti via WhatsApp.

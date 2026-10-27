@@ -23,11 +23,17 @@ create table if not exists public.orders (
   half_sent_at timestamptz,
   history jsonb not null default '[]'::jsonb,
   tracking_code text,
-  attachments jsonb not null default '[]'::jsonb
+  attachments jsonb not null default '[]'::jsonb,
+  pricing jsonb
 );
 
 alter table public.orders
   add column if not exists attachments jsonb not null default '[]'::jsonb;
+
+-- Rincian harga (harga paket + biaya halaman + biaya kilat) saat pesanan
+-- dibuat. Nullable: pesanan lama tetap memakai kolom price saja.
+alter table public.orders
+  add column if not exists pricing jsonb;
 
 do $$
 begin
@@ -40,6 +46,64 @@ begin
     alter table public.orders
       add constraint orders_attachments_is_array
       check (jsonb_typeof(attachments) = 'array');
+  end if;
+end;
+$$;
+
+-- Pembaca angka yang aman untuk check constraint: PostgreSQL tidak menjamin
+-- urutan evaluasi subekspresi, jadi casting langsung bisa berjalan sebelum
+-- pemeriksaan regex. CASE dijamin dievaluasi sesuai urutannya.
+create or replace function public.pricing_amount(
+  p_pricing jsonb,
+  p_key text
+)
+returns bigint
+language sql
+immutable
+parallel safe
+set search_path = public, pg_temp
+as $$
+  select case
+    when (p_pricing ->> p_key) ~ '^[0-9]+$'
+    then (p_pricing ->> p_key)::bigint
+  end;
+$$;
+
+revoke all on function public.pricing_amount(jsonb, text) from public;
+revoke all on function public.pricing_amount(jsonb, text) from anon;
+revoke all on function public.pricing_amount(jsonb, text) from authenticated;
+grant execute on function public.pricing_amount(jsonb, text) to service_role;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'orders_pricing_consistent'
+      and conrelid = 'public.orders'::regclass
+  ) then
+    alter table public.orders
+      add constraint orders_pricing_consistent
+      check (
+        pricing is null
+        or (
+          jsonb_typeof(pricing) = 'object'
+          and public.pricing_amount(pricing, 'base_price') is not null
+          and public.pricing_amount(pricing, 'page_surcharge') is not null
+          and public.pricing_amount(pricing, 'rush_surcharge') is not null
+          and public.pricing_amount(pricing, 'total') is not null
+          and (
+            (pricing->>'pages') is null
+            or (pricing->>'pages') ~ '^[1-9][0-9]*$'
+          )
+          and (pricing->>'rush') in ('true', 'false')
+          and public.pricing_amount(pricing, 'total')
+            = public.pricing_amount(pricing, 'base_price')
+            + public.pricing_amount(pricing, 'page_surcharge')
+            + public.pricing_amount(pricing, 'rush_surcharge')
+          and public.pricing_amount(pricing, 'total') = price
+        )
+      );
   end if;
 end;
 $$;

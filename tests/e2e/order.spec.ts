@@ -28,7 +28,8 @@ test("client dapat membuat pesanan lalu melihat statusnya", async ({ page }) => 
   await expect(page.getByRole("heading", { name: /^Pesanan #/ })).toBeVisible();
   await expect(page.getByText(title)).toBeVisible();
   await expect(page.getByText("Baru", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText("Rp 50.000").first()).toBeVisible();
+  // Paket standar (Rp30.000) dengan 12 halaman: belum kena biaya halaman.
+  await expect(page.getByText("Rp 30.000").first()).toBeVisible();
   await expect(page.getByText(/0\s*\/\s*1\s*terpakai/)).toBeVisible();
 
   const whatsapp = page.getByRole("link", { name: "Hubungi via WhatsApp" });

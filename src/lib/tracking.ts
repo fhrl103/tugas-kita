@@ -2,7 +2,7 @@ import { randomInt, timingSafeEqual } from "crypto";
 import { getPaymentConfig } from "./payment-config";
 import { getPaymentView, type PaymentView } from "./payment";
 import { getPackage } from "./packages";
-import type { Order, OrderStatus } from "./types";
+import type { Order, OrderPricing, OrderStatus } from "./types";
 
 // Tanpa 0, O, 1, I supaya kode mudah dibacakan atau diketik.
 export const TRACKING_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -68,8 +68,12 @@ export interface PublicOrderView {
   trackingCode: string;
   title: string;
   packageName: string;
+  /** Satuan jumlah (halaman/slide) untuk menampilkan rincian. */
+  pageUnit: string;
   deadline: string;
   price: number;
+  /** Rincian harga saat pesanan dibuat; null untuk pesanan lama. */
+  pricing: OrderPricing | null;
   status: OrderStatus;
   createdAt: string;
   revisionsQuota: number;
@@ -88,8 +92,10 @@ export function toPublicOrderView(order: Order): PublicOrderView {
     trackingCode: order.tracking_code ?? "",
     title: order.title,
     packageName: getPackage(order.package_id)?.name ?? order.package_id,
+    pageUnit: getPackage(order.package_id)?.pageUnit ?? "halaman",
     deadline: order.deadline,
     price: order.price,
+    pricing: order.pricing,
     status: order.status,
     createdAt: order.created_at,
     revisionsQuota: order.revisions_quota,
