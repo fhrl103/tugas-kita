@@ -185,9 +185,11 @@ export function OrderForm({
       action={formAction}
       aria-busy={busy}
       onSubmit={handleSubmit}
-      className="grid items-start gap-8 lg:grid-cols-[1fr_340px]"
+      className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]"
     >
-      <div className="space-y-6">
+      {/* min-w-0: tanpa ini kolom grid memakai min-content sebagai minimum,
+          sehingga nama file lampiran yang panjang melebarkan seluruh form. */}
+      <div className="min-w-0 space-y-6">
         {state?.error && !busy ? (
           <div
             role="alert"
@@ -304,14 +306,14 @@ export function OrderForm({
 
           <div>
             <label className={labelClass} htmlFor="client_name">
-              Nama <span className={optionalLabel}>(opsional)</span>
+              Nama atau Inisial <span className={optionalLabel}>(opsional)</span>
             </label>
             <input
               id="client_name"
               name="client_name"
               type="text"
               maxLength={100}
-              placeholder="Nama atau panggilan"
+              placeholder="Nama, inisial, atau panggilan"
               className={inputClass}
             />
           </div>
