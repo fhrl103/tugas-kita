@@ -4,19 +4,13 @@ import { connection } from "next/server";
 import { ArrowLeft } from "lucide-react";
 import { OrderForm } from "@/components/order-form";
 import { focusRing } from "@/components/ui/styles";
+import { jakartaDate } from "@/lib/dates";
 
 export const metadata: Metadata = {
   title: "Pesan layanan",
   description:
-    "Isi judul, tenggat, dan paket. Pembayaran dilakukan setelah draf setengah jadi dikirim.",
+    "Isi judul, tenggat, dan jumlah halaman. Pembayaran dilakukan setelah draf setengah jadi dikirim.",
 };
-
-function todayInputValue(): string {
-  const today = new Date();
-  const month = String(today.getMonth() + 1).padStart(2, "0");
-  const day = String(today.getDate()).padStart(2, "0");
-  return `${today.getFullYear()}-${month}-${day}`;
-}
 
 export const instant = false;
 
@@ -43,14 +37,23 @@ export default async function PesanPage({
           Pesan layanan
         </h1>
         <p className="mt-3 text-slate-600">
-          Cukup isi judul dan tenggat. Detail lain bisa menyusul lewat
-          WhatsApp. Tidak perlu bayar di awal — pembayaran dilakukan setelah
-          draf setengah jadi dikirim.
+          Cukup isi{" "}
+          <span className="underline underline-offset-2">judul</span>,{" "}
+          <span className="underline underline-offset-2">tenggat</span>, dan{" "}
+          <span className="underline underline-offset-2">jumlah halaman</span>.
+          Detail lain bisa menyusul lewat WhatsApp. Tidak perlu bayar di awal —
+          pembayaran dilakukan setelah draf setengah jadi dikirim.
+        </p>
+        <p className="mt-2 text-sm font-semibold text-slate-700 underline underline-offset-2">
+          Kerahasiaan dan privasi kamu adalah komitmen kami.
         </p>
       </div>
 
       <div className="mt-10">
-        <OrderForm initialPackage={params.paket} minDate={todayInputValue()} />
+        <OrderForm
+          initialPackage={params.paket}
+          minDate={jakartaDate(new Date())}
+        />
       </div>
     </div>
   );

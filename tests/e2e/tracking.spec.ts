@@ -12,7 +12,7 @@ async function createTrackableOrder(page: import("@playwright/test").Page) {
   await page.fill("#deadline", "2027-03-01");
   await page.fill("#client_contact", CLIENT_PHONE);
   await page.fill("#client_name", "Client Tracker");
-  await page.fill("#length", "8 halaman");
+  await page.fill("#pages", "8");
   await page.fill("#instructions", PRIVATE_INSTRUCTION);
   await page.getByRole("button", { name: "Kirim pesanan" }).click();
   await expect(page).toHaveURL(/\/pesan\/[0-9a-f-]+\?baru=1$/);

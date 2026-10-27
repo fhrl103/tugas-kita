@@ -44,7 +44,7 @@ describe("penyimpanan pesanan lokal", () => {
   it("membuat pesanan dengan harga dan kuota dari paket", async () => {
     const order = await db.createOrder(baseInput("standar"));
 
-    expect(order.price).toBe(50_000);
+    expect(order.price).toBe(30_000);
     expect(order.revisions_quota).toBe(1);
     expect(order.revisions_used).toBe(0);
     expect(order.status).toBe("baru");
@@ -53,6 +53,85 @@ describe("penyimpanan pesanan lokal", () => {
     expect(order.instructions).toBe("Instruksi");
     expect(order.history).toHaveLength(1);
     expect(order.history[0].status).toBe("baru");
+    // Pesanan tanpa rincian tetap punya harga katalog dan pricing null.
+    expect(order.pricing).toBeNull();
+  });
+
+  it("menyimpan rincian harga hasil perhitungan server apa adanya", async () => {
+    const pricing = {
+      base_price: 20_000,
+      page_surcharge: 5_000,
+      rush_surcharge: 10_000,
+      pages: 28,
+      rush: true,
+      total: 35_000,
+    };
+
+    const order = await db.createOrder({
+      ...baseInput("hemat"),
+      price: pricing.total,
+      pricing,
+    });
+
+    expect(order.price).toBe(35_000);
+    expect(order.pricing).toEqual(pricing);
+    expect((await db.getOrder(order.id))?.pricing).toEqual(pricing);
+    expect((await db.listOrders())[0].pricing).toEqual(pricing);
+  });
+
+  it("memakai total rincian sebagai harga final, bukan harga katalog", async () => {
+    const order = await db.createOrder({
+      ...baseInput("plus"),
+      price: 75_000,
+      pricing: {
+        base_price: 60_000,
+        page_surcharge: 15_000,
+        rush_surcharge: 0,
+        pages: 42,
+        rush: false,
+        total: 75_000,
+      },
+    });
+
+    expect(order.price).toBe(75_000);
+    expect(order.pricing?.base_price).toBe(60_000);
+  });
+
+  it("membuang rincian harga yang tidak konsisten dengan total tersimpan", async () => {
+    const order = await db.createOrder({
+      ...baseInput("hemat"),
+      price: 20_000,
+      pricing: {
+        base_price: 20_000,
+        page_surcharge: 5_000,
+        rush_surcharge: 0,
+        pages: 25,
+        rush: false,
+        // Sengaja tidak sama dengan 20_000 + 5_000.
+        total: 99_000,
+      },
+    });
+
+    // Harga tetap yang dipercaya adalah kolom price; rincian tidak ditampilkan.
+    expect(order.price).toBe(20_000);
+    expect(order.pricing).toBeNull();
+  });
+
+  it("pesanan lama tanpa kolom pricing tetap terbaca dengan harga aslinya", async () => {
+    const created = await db.createOrder(baseInput("standar"));
+    const file = join(dataDir, "orders.json");
+    const raw = JSON.parse(await readFile(file, "utf8")) as Array<
+      Record<string, unknown>
+    >;
+    // Simulasi baris dari sebelum fitur harga: tidak ada kolom pricing,
+    // dan harga tersimpan memakai harga katalog lama.
+    delete raw[0].pricing;
+    raw[0].price = 50_000;
+    await writeFile(file, JSON.stringify(raw), "utf8");
+
+    const order = await db.getOrder(created.id);
+    expect(order?.price).toBe(50_000);
+    expect(order?.pricing).toBeNull();
   });
 
   it("mengambil pesanan berdasarkan id dan mendaftar terbaru dulu", async () => {

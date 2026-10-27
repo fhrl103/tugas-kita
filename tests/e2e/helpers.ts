@@ -1,16 +1,33 @@
 import { expect, type Page } from "@playwright/test";
-import { E2E_PASSWORD, futureDate, uniqueTitle } from "./test-config";
+import {
+  E2E_PASSWORD,
+  futureDate,
+  JAKARTA_TZ,
+  rushDeadline,
+  uniqueTitle,
+} from "./test-config";
+
+export interface CreateOrderOptions {
+  packageId?: "hemat" | "standar" | "plus" | "ppt";
+  pages?: string;
+  deadline?: string;
+  clientName?: string;
+}
 
 export async function createOrder(
   page: Page,
   title = uniqueTitle(),
+  options: CreateOrderOptions = {},
 ): Promise<{ title: string; path: string }> {
   await page.goto("/pesan");
+  if (options.packageId) {
+    await page.selectOption("#package_id", options.packageId);
+  }
   await page.fill("#title", title);
-  await page.fill("#deadline", futureDate());
+  await page.fill("#deadline", options.deadline ?? futureDate());
+  await page.fill("#pages", options.pages ?? "12");
   await page.fill("#client_contact", "081234567890");
-  await page.fill("#client_name", "Client E2E");
-  await page.fill("#length", "12 halaman");
+  await page.fill("#client_name", options.clientName ?? "Client E2E");
   await page.getByRole("button", { name: "Kirim pesanan" }).click();
 
   await expect(page).toHaveURL(/\/pesan\/[0-9a-f-]+\?baru=1$/);
@@ -36,4 +53,12 @@ export async function login(
 
 export function adminOrderPath(publicPath: string): string {
   return publicPath.replace("/pesan/", "/admin/orders/");
+}
+
+/**
+ * Tenggat "besok" menurut kalender Jakarta, dipakai untuk memicu biaya kilat.
+ * Diniatkan di sini supaya tes tidak bergantung jam berapa ia dijalankan.
+ */
+export function tomorrowInJakarta(): string {
+  return rushDeadline(1, JAKARTA_TZ);
 }

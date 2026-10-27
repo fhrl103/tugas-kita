@@ -25,6 +25,7 @@ function sampleOrder(overrides: Partial<Order> = {}): Order {
     length: "12 halaman",
     notes: "Catatan privat",
     price: 50_000,
+    pricing: null,
     status: "diproses",
     revisions_quota: 1,
     revisions_used: 0,

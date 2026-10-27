@@ -1,10 +1,11 @@
+import { addDaysIso, isIsoCalendarDate, jakartaDate } from "./dates";
 import { getPackage } from "./packages";
+import { computePricing, parsePages } from "./pricing";
 import type { CreateOrderInput } from "./types";
 
 export const ORDER_LIMITS = {
   title: 200,
   clientName: 100,
-  length: 100,
   instructions: 5000,
   sources: 5000,
   notes: 2000,
@@ -12,7 +13,6 @@ export const ORDER_LIMITS = {
 } as const;
 
 const MAX_DEADLINE_DAYS = 365;
-const JAKARTA_TZ = "Asia/Jakarta";
 
 // Karakter kontrol (kecuali tab, LF, CR) tidak punya tempat di form pesanan.
 const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
@@ -56,22 +56,6 @@ export function normalizeIndonesianPhone(input: string): string | null {
   return digits;
 }
 
-function jakartaDate(now: Date): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: JAKARTA_TZ,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
-}
-
-function addDays(isoDate: string, days: number): string {
-  const [year, month, day] = isoDate.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1, day + days))
-    .toISOString()
-    .slice(0, 10);
-}
-
 /**
  * Tenggat harus tanggal kalender yang valid, tidak lewat (dihitung menurut
  * zona waktu Indonesia), dan maksimal 1 tahun ke depan.
@@ -81,23 +65,13 @@ export function validateDeadline(
   now: Date,
 ): ValidationResult<string> {
   if (!value) return fail("Tenggat waktu wajib diisi.");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return fail("Format tenggat waktu tidak valid.");
-  }
-
-  const [year, month, day] = value.split("-").map(Number);
-  const check = new Date(Date.UTC(year, month - 1, day));
-  if (
-    check.getUTCFullYear() !== year ||
-    check.getUTCMonth() !== month - 1 ||
-    check.getUTCDate() !== day
-  ) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !isIsoCalendarDate(value)) {
     return fail("Format tenggat waktu tidak valid.");
   }
 
   const today = jakartaDate(now);
   if (value < today) return fail("Tenggat waktu tidak boleh sudah lewat.");
-  if (value > addDays(today, MAX_DEADLINE_DAYS)) {
+  if (value > addDaysIso(today, MAX_DEADLINE_DAYS)) {
     return fail("Tenggat waktu maksimal 1 tahun dari sekarang.");
   }
 
@@ -112,7 +86,8 @@ export interface RawOrderFields {
   client_contact: string;
   instructions: string;
   sources: string;
-  length: string;
+  /** Jumlah halaman/slide sebagai teks angka; dihitung jadi biaya halaman. */
+  pages: string;
   notes: string;
 }
 
@@ -125,6 +100,9 @@ function checkMax(value: string, max: number, label: string): string | null {
 /**
  * Validasi lengkap untuk pesanan. Dijalankan di server, karena validasi di
  * browser bisa dilewati dengan mengirim request langsung.
+ *
+ * Harga selalu dihitung ulang di sini dari katalog paket, jumlah halaman, dan
+ * tenggat. Nominal apa pun dari browser diabaikan.
  */
 export function validateOrderFields(
   raw: RawOrderFields,
@@ -155,19 +133,30 @@ export function validateOrderFields(
   const contact = normalizeIndonesianPhone(contactRaw);
   if (!contact) return fail(invalidPhone);
 
+  const pages = parsePages(raw.pages, pkg);
+  if (!pages.ok) return fail(pages.error);
+
   const clientName = cleanText(raw.client_name);
   const instructions = cleanText(raw.instructions, true);
   const sources = cleanText(raw.sources, true);
-  const length = cleanText(raw.length);
   const notes = cleanText(raw.notes, true);
 
   const limitError =
     checkMax(clientName, ORDER_LIMITS.clientName, "Nama") ??
-    checkMax(length, ORDER_LIMITS.length, "Panjang tulisan") ??
     checkMax(instructions, ORDER_LIMITS.instructions, "Instruksi dosen") ??
     checkMax(sources, ORDER_LIMITS.sources, "Sumber wajib") ??
     checkMax(notes, ORDER_LIMITS.notes, "Catatan tambahan");
   if (limitError) return fail(limitError);
+
+  const pricing = computePricing(
+    {
+      package_id: pkg.id,
+      pages: pages.value,
+      deadline: deadline.value,
+    },
+    jakartaDate(now),
+  );
+  if (!pricing.ok) return fail(pricing.error);
 
   return {
     ok: true,
@@ -179,8 +168,9 @@ export function validateOrderFields(
       client_contact: contact,
       instructions,
       sources,
-      length,
       notes,
+      price: pricing.pricing.total,
+      pricing: pricing.pricing,
     },
   };
 }

@@ -4,8 +4,8 @@ import { useActionState } from "react";
 import { AlertCircle, CheckCircle2, Loader2, Search } from "lucide-react";
 import { trackOrderAction, type TrackingState } from "@/actions/tracking";
 import { PaymentSection } from "@/components/payment-section";
+import { PriceBreakdown, PricingFlags } from "@/components/price-breakdown";
 import { StatusBadge } from "@/components/status-badge";
-import { formatRupiah } from "@/lib/packages";
 import { STATUS_META } from "@/lib/status";
 
 const inputClass =
@@ -116,12 +116,20 @@ export function TrackingForm() {
               {order.trackingCode}
             </p>
             <StatusBadge status={order.status} />
+            <PricingFlags pricing={order.pricing} size="xs" />
           </div>
           <p className="text-sm font-semibold text-slate-900">{order.title}</p>
           <p className="text-xs text-slate-500">
-            {order.packageName} · tenggat {formatDate(order.deadline)} ·{" "}
-            {formatRupiah(order.price)}
+            {order.packageName} · tenggat {formatDate(order.deadline)}
           </p>
+          <div className="rounded-xl bg-slate-50 px-3.5 py-3">
+            <PriceBreakdown
+              pricing={order.pricing}
+              total={order.price}
+              pageUnit={order.pageUnit}
+              compact
+            />
+          </div>
           <p className="rounded-xl bg-slate-50 px-3.5 py-3 text-sm text-slate-700">
             {STATUS_META[order.status].description}
           </p>

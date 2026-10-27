@@ -26,6 +26,27 @@ export interface OrderAttachment {
   created_at: string;
 }
 
+/**
+ * Rincian harga yang dihitung saat pesanan dibuat dan disimpan bersama
+ * pesanan. Angka ini tidak ikut berubah kalau aturan harga katalog diubah
+ * kemudian, jadi admin dan client selalu melihat nominal yang sama dengan
+ * yang disetujui client.
+ */
+export interface OrderPricing {
+  /** Harga paket saat pesanan dibuat. */
+  base_price: number;
+  /** Biaya tambahan jumlah halaman (0 untuk paket tanpa biaya halaman). */
+  page_surcharge: number;
+  /** Biaya kilat (0 kalau tenggat tidak masuk jendela kilat). */
+  rush_surcharge: number;
+  /** Jumlah halaman/slide yang dipilih client; null untuk pesanan lama. */
+  pages: number | null;
+  /** True kalau tenggat jatuh paling lambat 1 hari dari hari pemesanan. */
+  rush: boolean;
+  /** Total = base + page + rush; selalu sama dengan Order.price. */
+  total: number;
+}
+
 export interface Order {
   id: string;
   tracking_code: string | null;
@@ -40,6 +61,8 @@ export interface Order {
   length: string;
   notes: string;
   price: number;
+  /** Rincian harga saat pesanan dibuat; null untuk pesanan sebelum fitur ini. */
+  pricing: OrderPricing | null;
   status: OrderStatus;
   revisions_quota: number;
   revisions_used: number;
@@ -59,7 +82,12 @@ export interface CreateOrderInput {
   client_contact: string;
   instructions?: string;
   sources?: string;
+  /** Field teks lama; pesanan baru memakai `pricing.pages`. */
   length?: string;
   notes?: string;
+  /** Total yang dihitung server; jangan pernah diisi dari input browser. */
+  price?: number;
+  /** Rincian harga hasil computePricing di server. */
+  pricing?: OrderPricing | null;
   attachments?: OrderAttachment[];
 }

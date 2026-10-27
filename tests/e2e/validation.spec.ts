@@ -19,6 +19,7 @@ async function submitWithRawValues(
 
   await page.fill("#title", values.title ?? "Validasi E2E");
   await page.fill("#deadline", futureDate());
+  await page.fill("#pages", "12");
   await page.fill("#client_contact", values.contact ?? "081234567890");
   await page.fill("#instructions", values.instructions ?? "");
   await page.getByRole("button", { name: "Kirim pesanan" }).click();

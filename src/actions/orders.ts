@@ -49,7 +49,7 @@ export async function createOrderAction(
         client_contact: String(formData.get("client_contact") ?? ""),
         instructions: String(formData.get("instructions") ?? ""),
         sources: String(formData.get("sources") ?? ""),
-        length: String(formData.get("length") ?? ""),
+        pages: String(formData.get("pages") ?? ""),
         notes: String(formData.get("notes") ?? ""),
       },
       new Date(),

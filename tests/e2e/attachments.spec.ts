@@ -20,13 +20,29 @@ const PDF = Buffer.from(
   ].join("\n"),
 );
 
+/**
+ * Menunggu form pesanan benar-benar ter-hydrate. Kalau test berinteraksi
+ * sebelum itu, React menimpa nilai input dan lampiran tidak pernah masuk ke
+ * state (gejalanya "0/5 file" walau file sudah dipilih).
+ * Rincian harga dihitung di client, jadi kemunculannya jadi penanda aman.
+ */
+async function waitForOrderFormReady(page: Page): Promise<void> {
+  const pricing = page.getByRole("region", { name: "Rincian harga" });
+  await expect(async () => {
+    await page.fill("#pages", "12");
+    await page.fill("#deadline", futureDate());
+    await expect(pricing).toContainText("Harga paket", { timeout: 1_000 });
+  }).toPass({ timeout: 20_000 });
+}
+
 async function fillOrderForm(page: Page, title: string): Promise<void> {
   await page.goto("/pesan");
+  await waitForOrderFormReady(page);
   await page.fill("#title", title);
   await page.fill("#deadline", futureDate());
   await page.fill("#client_contact", "081234567890");
   await page.fill("#client_name", "Client Lampiran");
-  await page.fill("#length", "12 halaman");
+  await page.fill("#pages", "12");
 }
 
 async function submitOrder(page: Page): Promise<string> {
@@ -120,4 +136,58 @@ test("file yang ditolak server tidak menghalangi pesanan tanpa lampiran", async 
   await expect(
     page.getByText("Belum ada lampiran dari client."),
   ).toBeVisible();
+});
+
+// Nama file panjang tidak boleh melebarkan form atau halaman. Regresi ini
+// muncul karena kolom grid memakai min-content sebagai minimum, sehingga
+// daftar lampiran yang panjang mendorong seluruh pembungkus ke kanan.
+test("nama file panjang tetap muat tanpa melebarkan form", async ({ page }) => {
+  const longName =
+    "rubrik-penilaian-dosen-semester-ganjil-2026-revisi-final-jangan-lupa-revisi-terakhir-sekali.pdf";
+
+  for (const viewport of [
+    { width: 1280, height: 900 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/pesan");
+    await waitForOrderFormReady(page);
+    await page.locator('[data-testid="attachment-input"]').setInputFiles({
+      name: longName,
+      mimeType: "application/pdf",
+      buffer: PDF,
+    });
+
+    const field = page.getByRole("region", {
+      name: "Lampiran pendukung (opsional)",
+    });
+    await expect(field.getByText(longName)).toBeVisible();
+
+    const metrics = await page.evaluate(() => {
+      const section = document.querySelector<HTMLElement>(
+        "[aria-labelledby=attachments-heading]",
+      );
+      const row = section?.querySelector<HTMLElement>("ul li");
+      return {
+        viewport: document.documentElement.clientWidth,
+        pageScrollWidth: document.documentElement.scrollWidth,
+        sectionWidth: section?.getBoundingClientRect().width ?? 0,
+        rowWidth: row?.getBoundingClientRect().width ?? 0,
+        rowScrollWidth: row?.scrollWidth ?? 0,
+        nameClipped: (() => {
+          const name = section?.querySelector<HTMLElement>("ul li p");
+          if (!name) return false;
+          return name.scrollWidth > name.clientWidth;
+        })(),
+      };
+    });
+
+    // Halaman tidak boleh punya scroll horizontal.
+    expect(metrics.pageScrollWidth).toBeLessThanOrEqual(metrics.viewport);
+    // Baris file menyesuaikan lebar pembungkus, bukan sebaliknya.
+    expect(metrics.rowWidth).toBeLessThanOrEqual(metrics.sectionWidth);
+    expect(metrics.rowScrollWidth).toBeLessThanOrEqual(metrics.rowWidth);
+    // Nama file dipotong dengan elipsis, bukan mendorong keluar.
+    expect(metrics.nameClipped).toBe(true);
+  }
 });

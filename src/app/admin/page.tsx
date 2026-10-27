@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { ArrowUpRight, Inbox, ShieldCheck } from "lucide-react";
 import { AdminHeader } from "@/components/admin/admin-header";
+import { PricingFlags } from "@/components/price-breakdown";
 import { StatusBadge } from "@/components/status-badge";
 import { ActionLink } from "@/components/ui/action-link";
 import { focusRing, pressable } from "@/components/ui/styles";
@@ -253,8 +254,13 @@ export default async function AdminPage({
                       <td className="px-4 py-3">
                         <StatusBadge status={order.status} />
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right font-semibold text-slate-900">
-                        {formatRupiah(order.price)}
+                      <td className="whitespace-nowrap px-4 py-3 text-right">
+                        <span className="font-semibold text-slate-900">
+                          {formatRupiah(order.price)}
+                        </span>
+                        <span className="mt-1 block empty:hidden">
+                          <PricingFlags pricing={order.pricing} size="xs" />
+                        </span>
                       </td>
                       <td className="px-4 py-3 text-right">
                         <ActionLink

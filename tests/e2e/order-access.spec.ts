@@ -21,6 +21,7 @@ async function createOrderWithInstructions(page: Page) {
   const title = `Akses ${Date.now()} ${Math.random().toString(36).slice(2, 6)}`;
   await page.fill("#title", title);
   await page.fill("#deadline", "2027-03-01");
+  await page.fill("#pages", "12");
   await page.fill("#client_contact", CLIENT_PHONE);
   await page.fill("#client_name", "Client Akses");
   await page.fill("#instructions", PRIVATE_INSTRUCTION);

@@ -20,7 +20,7 @@ function raw(overrides: Partial<RawOrderFields> = {}): RawOrderFields {
     client_contact: "081234567890",
     instructions: "Format sesuai pedoman kampus.",
     sources: "",
-    length: "12 halaman",
+    pages: "12",
     notes: "",
     ...overrides,
   };
@@ -29,6 +29,14 @@ function raw(overrides: Partial<RawOrderFields> = {}): RawOrderFields {
 function expectError(result: ReturnType<typeof validateOrderFields>): string {
   if (result.ok) throw new Error("expected validation error");
   return result.error;
+}
+
+/** Rincian harga harus selalu ada ketika validasi lolos. */
+function pricingOf(result: ReturnType<typeof validateOrderFields>) {
+  if (!result.ok) throw new Error(`expected validation success: ${result.error}`);
+  const pricing = result.value.pricing;
+  if (!pricing) throw new Error("pricing tidak tersimpan di input pesanan");
+  return pricing;
 }
 
 describe("cleanText", () => {
@@ -190,5 +198,148 @@ describe("validateOrderFields", () => {
     if (!result.ok) return;
     expect(result.value.client_name).toBe("Rahma");
     expect(result.value.notes).toBe("catatan");
+  });
+});
+
+describe("jumlah halaman", () => {
+  it("wajib diisi untuk paket makalah supaya total bisa dihitung", () => {
+    for (const package_id of ["hemat", "standar", "plus"]) {
+      expect(expectError(validateOrderFields(raw({ package_id, pages: "" }), NOW))).toContain(
+        "Jumlah halaman wajib diisi",
+      );
+    }
+  });
+
+  it("menolak teks bebas karena harga tidak boleh ditebak dari kalimat", () => {
+    const message = expectError(
+      validateOrderFields(raw({ pages: "10-15 halaman" }), NOW),
+    );
+    expect(message).toContain("Jumlah halaman harus berupa angka bulat");
+  });
+
+  it("menolak nol, negatif, pecahan, dan angka di atas batas", () => {
+    for (const pages of ["0", "-5", "12,5", "1e3", "abc"]) {
+      expect(validateOrderFields(raw({ pages }), NOW).ok).toBe(false);
+    }
+    expect(
+      expectError(validateOrderFields(raw({ pages: "101" }), NOW)),
+    ).toContain("hubungi kami lewat WhatsApp");
+  });
+
+  it("menerima angka di batas atas dan menyeragamkan spasi", () => {
+    const result = validateOrderFields(raw({ pages: " 100 " }), NOW);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.value.pricing?.pages).toBe(100);
+  });
+
+  it("PPT boleh tanpa jumlah slide karena harganya flat", () => {
+    const result = validateOrderFields(
+      raw({ package_id: "ppt", pages: "" }),
+      NOW,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.price).toBe(15_000);
+    expect(result.value.pricing?.page_surcharge).toBe(0);
+    expect(result.value.pricing?.pages).toBeNull();
+  });
+});
+
+describe("harga dihitung ulang di server", () => {
+  it("mengembalikan total yang sama dengan perhitungan biaya halaman", () => {
+    const result = validateOrderFields(
+      raw({ package_id: "hemat", pages: "28", deadline: "2026-12-31" }),
+      NOW,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.pricing).toEqual({
+      base_price: 20_000,
+      page_surcharge: 5_000,
+      rush_surcharge: 0,
+      pages: 28,
+      rush: false,
+      total: 25_000,
+    });
+    expect(result.value.price).toBe(pricingOf(result).total);
+  });
+
+  it("memakai harga paket terbaru, bukan harga yang dikirim browser", () => {
+    // validateOrderFields hanya menerima field teks form; tidak ada jalur untuk
+    // menyuntikkan harga. Ini memastikan harga selalu berasal dari katalog.
+    const result = validateOrderFields(raw({ package_id: "standar" }), NOW);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.value.price).toBe(30_000);
+  });
+
+  it("menambahkan biaya kilat untuk tenggat hari ini dan besok", () => {
+    const today = validateOrderFields(
+      raw({ package_id: "hemat", pages: "10", deadline: "2026-10-25" }),
+      NOW,
+    );
+    const tomorrow = validateOrderFields(
+      raw({ package_id: "hemat", pages: "10", deadline: "2026-10-26" }),
+      NOW,
+    );
+    expect(today.ok && today.value.price).toBe(30_000);
+    expect(tomorrow.ok && tomorrow.value.price).toBe(30_000);
+    expect(pricingOf(today).rush).toBe(true);
+    expect(pricingOf(tomorrow).rush).toBe(true);
+    expect(pricingOf(tomorrow).rush_surcharge).toBe(10_000);
+  });
+
+  it("tidak mengenakan biaya kilat untuk tenggat dua hari ke depan", () => {
+    const result = validateOrderFields(
+      raw({ package_id: "hemat", pages: "10", deadline: "2026-10-27" }),
+      NOW,
+    );
+    expect(result.ok && result.value.price).toBe(20_000);
+    expect(pricingOf(result).rush).toBe(false);
+    expect(pricingOf(result).rush_surcharge).toBe(0);
+  });
+
+  it("menolak Plus dengan tenggat kilat dan menyarankan alternatif", () => {
+    const message = expectError(
+      validateOrderFields(raw({ package_id: "plus", pages: "12", deadline: "2026-10-26" }), NOW),
+    );
+    expect(message).toContain("Makalah Plus tidak menyediakan opsi kilat");
+    expect(message).toContain("tenggat minimal 2 hari");
+    expect(message).toContain("Hemat/Standar");
+  });
+
+  it("menerima Plus dengan tenggat dua hari ke depan", () => {
+    const result = validateOrderFields(
+      raw({ package_id: "plus", pages: "42", deadline: "2026-10-27" }),
+      NOW,
+    );
+    expect(result.ok && result.value.price).toBe(75_000);
+  });
+
+  it("gabungan biaya halaman dan kilat dijumlahkan sekali", () => {
+    const result = validateOrderFields(
+      raw({ package_id: "standar", pages: "25", deadline: "2026-10-26" }),
+      NOW,
+    );
+    expect(result.ok && result.value.price).toBe(50_000);
+    if (!result.ok) return;
+    expect(result.value.pricing).toEqual({
+      base_price: 30_000,
+      page_surcharge: 5_000,
+      rush_surcharge: 15_000,
+      pages: 25,
+      rush: true,
+      total: 50_000,
+    });
+  });
+
+  it("perhitungan mengikuti kalender Jakarta, bukan UTC server", () => {
+    // 25 Okt 2026 17:30 WIB = 25 Okt 10:30 UTC; 26 Okt 00:30 WIB = 25 Okt 17:30 UTC.
+    const lateNightWib = new Date("2026-10-25T17:30:00.000Z");
+    const result = validateOrderFields(
+      raw({ package_id: "hemat", pages: "10", deadline: "2026-10-26" }),
+      lateNightWib,
+    );
+    // Tenggat "besok" menurut kalender Jakarta pada saat itu, jadi tetap kilat.
+    expect(pricingOf(result).rush).toBe(true);
   });
 });
