@@ -1,14 +1,48 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, type FormEvent } from "react";
 import { AlertCircle, Check, Loader2, Send } from "lucide-react";
 import { createOrderAction, type CreateOrderState } from "@/actions/orders";
 import { PACKAGES, formatRupiah } from "@/lib/packages";
+import {
+  OrderAttachmentsField,
+  type SelectedAttachment,
+} from "@/components/order-attachments-field";
 
 const inputClass =
   "mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10";
 const labelClass = "block text-sm font-semibold text-slate-800";
 const optionalLabel = "text-xs font-normal text-slate-400";
+
+type UploadResponse = {
+  token?: string;
+  error?: string;
+  rejected?: boolean;
+};
+
+async function readUploadResponse(
+  response: Response,
+): Promise<UploadResponse | null> {
+  try {
+    return (await response.json()) as UploadResponse;
+  } catch {
+    return null;
+  }
+}
+
+async function discardUploadedTokens(tokens: string[]): Promise<void> {
+  if (tokens.length === 0) return;
+  try {
+    await fetch("/api/order-attachments", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tokens }),
+      keepalive: true,
+    });
+  } catch {
+    // File staging lama akan dibersihkan oleh sweep di server.
+  }
+}
 
 export function OrderForm({
   initialPackage,
@@ -29,14 +63,85 @@ export function OrderForm({
   const [packageId, setPackageId] = useState(fallback);
   const selected = PACKAGES.find((pkg) => pkg.id === packageId) ?? PACKAGES[1];
 
+  const [attachments, setAttachments] = useState<SelectedAttachment[]>([]);
+  const [attachmentErrors, setAttachmentErrors] = useState<string[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [uploadMessage, setUploadMessage] = useState<string | null>(null);
+  const busy = pending || uploading;
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+
+    const formData = new FormData(event.currentTarget);
+    setAttachmentErrors([]);
+    setUploadMessage(null);
+
+    if (attachments.length === 0) {
+      formAction(formData);
+      return;
+    }
+
+    setUploading(true);
+    const tokens: string[] = [];
+
+    try {
+      for (let index = 0; index < attachments.length; index += 1) {
+        const item = attachments[index];
+        setUploadMessage(
+          `Mengunggah lampiran ${index + 1} dari ${attachments.length}...`,
+        );
+
+        const body = new FormData();
+        body.append("file", item.file, item.file.name);
+
+        const response = await fetch("/api/order-attachments", {
+          method: "POST",
+          body,
+        });
+        const data = await readUploadResponse(response);
+
+        if (!response.ok || !data?.token) {
+          if (data?.rejected) {
+            setAttachments((current) =>
+              current.filter((entry) => entry.key !== item.key),
+            );
+          }
+          setAttachmentErrors([
+            data?.error ?? "Lampiran gagal diunggah. Coba lagi.",
+          ]);
+          await discardUploadedTokens(tokens);
+          return;
+        }
+
+        tokens.push(data.token);
+      }
+
+      for (const token of tokens) {
+        formData.append("attachment_tokens", token);
+      }
+      setUploadMessage("Menyimpan pesanan...");
+      formAction(formData);
+    } catch {
+      await discardUploadedTokens(tokens);
+      setAttachmentErrors([
+        "Lampiran gagal diunggah karena koneksi bermasalah. Coba lagi.",
+      ]);
+    } finally {
+      setUploading(false);
+      setUploadMessage(null);
+    }
+  }
+
   return (
     <form
       action={formAction}
-      aria-busy={pending}
+      aria-busy={busy}
+      onSubmit={handleSubmit}
       className="grid items-start gap-8 lg:grid-cols-[1fr_340px]"
     >
       <div className="space-y-6">
-        {state?.error ? (
+        {state?.error && !busy ? (
           <div
             role="alert"
             className="tk-fade-in flex items-start gap-2 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700 ring-1 ring-inset ring-rose-200"
@@ -189,18 +294,31 @@ export function OrderForm({
           />
         </div>
 
+        <OrderAttachmentsField
+          files={attachments}
+          onChange={setAttachments}
+          errors={attachmentErrors}
+          onErrors={setAttachmentErrors}
+          uploadMessage={uploadMessage}
+          disabled={busy}
+        />
+
         <button
           type="submit"
-          disabled={pending}
-          aria-busy={pending}
+          disabled={busy}
+          aria-busy={busy}
           className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white shadow-sm transition duration-150 hover:bg-slate-800 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/30 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100 motion-reduce:transition-none motion-reduce:active:scale-100 sm:w-auto"
         >
-          {pending ? (
+          {busy ? (
             <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />
           ) : (
             <Send className="h-4 w-4" />
           )}
-          {pending ? "Mengirim pesanan..." : "Kirim pesanan"}
+          {uploading
+            ? "Mengunggah lampiran..."
+            : pending
+              ? "Mengirim pesanan..."
+              : "Kirim pesanan"}
         </button>
 
         <p className="text-xs leading-relaxed text-slate-500">

@@ -15,6 +15,12 @@ import type { CreateOrderInput, Order } from "@/lib/types";
 import { isAdmin } from "@/lib/auth";
 import { grantOrderAccess } from "@/lib/order-access";
 import { recordAuthEvent } from "@/lib/audit";
+import {
+  AttachmentError,
+  createOrderWithAttachments,
+  discardPendingAttachments,
+  verifyPendingAttachments,
+} from "@/lib/order-attachments";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getRequestMeta } from "@/lib/request";
 import { NEXT_STATUSES, STATUS_META } from "@/lib/status";
@@ -26,38 +32,76 @@ export async function createOrderAction(
   _prevState: CreateOrderState,
   formData: FormData,
 ): Promise<CreateOrderState> {
-  const validated = validateOrderFields(
-    {
-      package_id: String(formData.get("package_id") ?? ""),
-      title: String(formData.get("title") ?? ""),
-      deadline: String(formData.get("deadline") ?? ""),
-      client_name: String(formData.get("client_name") ?? ""),
-      client_contact: String(formData.get("client_contact") ?? ""),
-      instructions: String(formData.get("instructions") ?? ""),
-      sources: String(formData.get("sources") ?? ""),
-      length: String(formData.get("length") ?? ""),
-      notes: String(formData.get("notes") ?? ""),
-    },
-    new Date(),
-  );
-  if (!validated.ok) return { error: validated.error };
+  const attachmentTokens = formData
+    .getAll("attachment_tokens")
+    .map((value) => String(value))
+    .filter((value) => value.length > 0);
 
-  const { ipHash, userAgent } = await getRequestMeta();
-  const rate = await checkRateLimit(`order:${ipHash}`, 5, 60 * 60);
-  if (!rate.allowed) {
-    await recordAuthEvent(
-      "order_blocked",
-      ipHash,
-      "Batas pembuatan pesanan tercapai.",
-      userAgent,
+  let order: Order | null = null;
+
+  try {
+    const validated = validateOrderFields(
+      {
+        package_id: String(formData.get("package_id") ?? ""),
+        title: String(formData.get("title") ?? ""),
+        deadline: String(formData.get("deadline") ?? ""),
+        client_name: String(formData.get("client_name") ?? ""),
+        client_contact: String(formData.get("client_contact") ?? ""),
+        instructions: String(formData.get("instructions") ?? ""),
+        sources: String(formData.get("sources") ?? ""),
+        length: String(formData.get("length") ?? ""),
+        notes: String(formData.get("notes") ?? ""),
+      },
+      new Date(),
     );
-    const minutes = Math.max(1, Math.ceil(rate.retryAfterSeconds / 60));
-    return {
-      error: `Terlalu banyak pesanan dari jaringan ini. Coba lagi dalam ${minutes} menit.`,
-    };
-  }
+    if (!validated.ok) return { error: validated.error };
 
-  const order = await createOrderWithTrackingCode(validated.value);
+    const { ipHash, userAgent } = await getRequestMeta();
+    const rate = await checkRateLimit(`order:${ipHash}`, 5, 60 * 60);
+    if (!rate.allowed) {
+      await recordAuthEvent(
+        "order_blocked",
+        ipHash,
+        "Batas pembuatan pesanan tercapai.",
+        userAgent,
+      );
+      const minutes = Math.max(1, Math.ceil(rate.retryAfterSeconds / 60));
+      return {
+        error: `Terlalu banyak pesanan dari jaringan ini. Coba lagi dalam ${minutes} menit.`,
+      };
+    }
+
+    // Verifikasi token sebelum file apa pun dipindahkan. Pesanan tanpa
+    // lampiran tetap memakai jalur lama tanpa menyentuh storage.
+    const pendingAttachments = verifyPendingAttachments(attachmentTokens);
+
+    order =
+      pendingAttachments.length === 0
+        ? await createOrderWithTrackingCode(validated.value)
+        : await createOrderWithAttachments(
+            validated.value,
+            pendingAttachments,
+            { createOrder: createOrderWithTrackingCode },
+          );
+  } catch (error) {
+    if (error instanceof AttachmentError) {
+      return { error: error.message };
+    }
+    console.error(
+      "[orders] gagal membuat pesanan:",
+      error instanceof Error ? error.message : String(error),
+    );
+    return {
+      error:
+        attachmentTokens.length > 0
+          ? "Pesanan gagal disimpan sehingga lampiran sudah dibersihkan. Coba kirim lagi."
+          : "Pesanan gagal disimpan. Coba kirim lagi.",
+    };
+  } finally {
+    if (!order) {
+      await discardPendingAttachments(attachmentTokens);
+    }
+  }
 
   // Pembuat pesanan langsung boleh membuka halaman statusnya tanpa
   // verifikasi ulang; cookie ini terikat ke pesanan tersebut saja.

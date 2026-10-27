@@ -22,8 +22,27 @@ create table if not exists public.orders (
   payment_confirmed_at timestamptz,
   half_sent_at timestamptz,
   history jsonb not null default '[]'::jsonb,
-  tracking_code text
+  tracking_code text,
+  attachments jsonb not null default '[]'::jsonb
 );
+
+alter table public.orders
+  add column if not exists attachments jsonb not null default '[]'::jsonb;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'orders_attachments_is_array'
+      and conrelid = 'public.orders'::regclass
+  ) then
+    alter table public.orders
+      add constraint orders_attachments_is_array
+      check (jsonb_typeof(attachments) = 'array');
+  end if;
+end;
+$$;
 
 create unique index if not exists orders_tracking_code_key
   on public.orders (tracking_code)
@@ -242,5 +261,29 @@ exception
     raise notice 'Gagal menjadwalkan prune_security_data: %', sqlerrm;
 end;
 $$;
+
+-- Lampiran pesanan disimpan di bucket privat. Akses hanya lewat service role
+-- di server; route admin memeriksa sesi sebelum mengirim file ke admin.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'order-attachments',
+  'order-attachments',
+  false,
+  4194304,
+  array[
+    'application/pdf',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+    'image/heic',
+    'image/heif'
+  ]::text[]
+)
+on conflict (id) do update
+  set public = false,
+      file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
 
 notify pgrst, 'reload schema';
