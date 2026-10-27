@@ -17,8 +17,10 @@ tanpa payment gateway (pembayaran manual di luar aplikasi).
   dan hanya bisa diunduh admin dari detail pesanan.
 - **Halaman status pesanan**: timeline, rincian, kuota revisi, dan instruksi
   pembayaran manual.
-- **Dashboard admin**: daftar pesanan, filter status, detail pesanan, aksi
-  status, konfirmasi pembayaran, serta pengelolaan kuota revisi.
+- **Dashboard admin**: daftar pesanan dengan penanda tenggat (terlambat, hari
+  ini, besok, sisa 2 hari), urutan paling mendesak, saringan kilat, ringkasan
+  statistik per periode, detail pesanan, aksi status, konfirmasi pembayaran,
+  serta pengelolaan kuota revisi.
 - **Alur status**: `baru → diproses → setengah_jadi → dibayar → revisi → selesai`.
 - **Mode lokal**: tanpa kredensial Supabase, data disimpan di
   `.data/orders.json` dan file lampiran di `.data/attachments/` sehingga
@@ -140,6 +142,51 @@ di kolom `orders.pricing` bersama `price = total`. Karena itu:
 
 Nominal pembayaran (halaman pembayaran, pesan WA bukti transfer) memakai
 `order.price`, yaitu total tersimpan tersebut.
+
+## Dashboard admin: tenggat & statistik
+
+Semua perhitungannya murni di `src/lib/admin-insights.ts` dan memakai tanggal
+kalender WIB (`jakartaDate`), bukan jam server.
+
+### Penanda tenggat
+
+- Hanya untuk pesanan yang belum `selesai` atau `dibatalkan`.
+- Empat tingkat, berdasarkan selisih tenggat dengan hari ini (WIB):
+  `Terlambat N hari`, `Jatuh tempo hari ini`, `Jatuh tempo besok`, dan
+  `Sisa 2 hari`. Tenggat lebih dari dua hari tidak diberi penanda.
+- Setiap tingkat punya teks dan ikon berbeda, jadi tidak bergantung pada warna.
+- Tampil di daftar pesanan dan di header halaman detail.
+
+### Urutan dan saringan daftar
+
+- `?sort=terbaru` (bawaan) atau `?sort=tenggat` (paling mendesak: pesanan
+  aktif dengan tenggat terdekat di atas; `selesai`/`dibatalkan` di bawah).
+- `?kilat=1` hanya menampilkan pesanan yang snapshot harganya bertanda kilat.
+  Pesanan lama tanpa snapshot tidak bisa dikenali dan dijelaskan di halaman.
+- Filter status yang sudah ada tetap berlaku, dan semua parameter bisa
+  digabung (mis. `?status=baru&sort=tenggat&kilat=1`).
+
+### Ringkasan periode
+
+- `?periode=bulan` (bawaan, sejak tanggal 1 bulan berjalan WIB),
+  `?periode=30hari` (termasuk hari ini), atau `?periode=semua`.
+- Semua angka memakai kohort **tanggal pesanan dibuat** (WIB).
+- **Pendapatan per paket**: jumlah `price` pesanan yang statusnya `dibayar`,
+  `selesai`, atau sudah punya `payment_confirmed_at` (mis. sedang `revisi`).
+- **Jumlah per status**: seluruh status pada periode tersebut.
+- **Rata-rata pengerjaan**: dari event `selesai` di `history` dikurangi
+  `created_at`, dalam hari. Pesanan selesai tanpa event tersebut dilewati dan
+  dilaporkan di catatan.
+- **Tertahan di setengah jadi**: status `setengah_jadi` tanpa
+  `payment_confirmed_at`; nilainya total `price`, umurnya dihitung sejak
+  pesanan dibuat.
+- **Pesanan kilat & biaya halaman**: dihitung dari snapshot `pricing`.
+- Data yang tidak lengkap (tanggal dibuat tidak valid, riwayat selesai tidak
+  ada, snapshot harga tidak ada) tidak menghentikan halaman: pesanan dilewati
+  atau angkanya diberi catatan di bawah ringkasan.
+
+Tidak ada perubahan skema untuk fitur ini: semua data sudah tersimpan di
+`orders` (termasuk `pricing`, `payment_confirmed_at`, `history`).
 
 ## Supabase
 

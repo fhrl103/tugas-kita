@@ -39,7 +39,10 @@ export function daysBetweenIso(fromDate: string, toDate: string): number {
   return Math.round((to - from) / MS_PER_DAY);
 }
 
+const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
 function toUtcMidnight(isoDate: string): number {
+  if (!ISO_DATE_PATTERN.test(isoDate)) return Number.NaN;
   const parts = isoDate.split("-").map(Number);
   if (parts.length !== 3 || parts.some((part) => !Number.isFinite(part))) {
     return Number.NaN;
