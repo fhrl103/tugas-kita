@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { adminOrderPath, login } from "./helpers";
+import { adminOrderPath, login, waitForOrderFormReady } from "./helpers";
 import { futureDate, uniqueTitle } from "./test-config";
 
 test.use({ extraHTTPHeaders: { "x-forwarded-for": "198.51.100.23" } });
@@ -19,21 +19,6 @@ const PDF = Buffer.from(
     "%%EOF",
   ].join("\n"),
 );
-
-/**
- * Menunggu form pesanan benar-benar ter-hydrate. Kalau test berinteraksi
- * sebelum itu, React menimpa nilai input dan lampiran tidak pernah masuk ke
- * state (gejalanya "0/5 file" walau file sudah dipilih).
- * Rincian harga dihitung di client, jadi kemunculannya jadi penanda aman.
- */
-async function waitForOrderFormReady(page: Page): Promise<void> {
-  const pricing = page.getByRole("region", { name: "Rincian harga" });
-  await expect(async () => {
-    await page.fill("#pages", "12");
-    await page.fill("#deadline", futureDate());
-    await expect(pricing).toContainText("Harga paket", { timeout: 1_000 });
-  }).toPass({ timeout: 20_000 });
-}
 
 async function fillOrderForm(page: Page, title: string): Promise<void> {
   await page.goto("/pesan");

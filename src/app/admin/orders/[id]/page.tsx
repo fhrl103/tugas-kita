@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { AdminHeader } from "@/components/admin/admin-header";
 import { AdminOrderAttachments } from "@/components/admin/order-attachments";
+import { DeadlineBadge } from "@/components/admin/deadline-badge";
 import { PriceBreakdown, PricingFlags } from "@/components/price-breakdown";
 import { StatusBadge } from "@/components/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -30,7 +31,9 @@ import {
   isWhatsAppUpdateStatus,
   normalizeWhatsAppNumber,
 } from "@/app/admin/_lib/whatsapp-update";
+import { deadlineMarker } from "@/lib/admin-insights";
 import { isAdmin } from "@/lib/auth";
+import { jakartaDate } from "@/lib/dates";
 import { getOrder } from "@/lib/db";
 import { formatRupiah, getPackage, REVISION_ADDON_PRICE } from "@/lib/packages";
 import { NEXT_STATUSES, STATUS_META } from "@/lib/status";
@@ -132,6 +135,7 @@ export default async function AdminOrderPage({
   const nextStatuses = NEXT_STATUSES[order.status];
   const contactHref = waContactHref(order.client_contact);
   const whatsAppUpdate = await buildUpdateCard(order, pkg?.name);
+  const deadline = deadlineMarker(order, jakartaDate(new Date()));
 
   // Pesanan baru menyimpan jumlah halaman/slide sebagai angka; pesanan lama
   // hanya punya teks bebas "Panjang tulisan".
@@ -159,6 +163,7 @@ export default async function AdminOrderPage({
             Pesanan #{shortId}
           </h1>
           <StatusBadge status={order.status} />
+          {deadline ? <DeadlineBadge marker={deadline} /> : null}
           <PricingFlags pricing={order.pricing} />
         </div>
         <p className="mt-1 text-sm text-slate-600">{order.title}</p>
