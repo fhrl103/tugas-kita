@@ -20,8 +20,24 @@ const PDF = Buffer.from(
   ].join("\n"),
 );
 
+/**
+ * Menunggu form pesanan benar-benar ter-hydrate. Kalau test berinteraksi
+ * sebelum itu, React menimpa nilai input dan lampiran tidak pernah masuk ke
+ * state (gejalanya "0/5 file" walau file sudah dipilih).
+ * Rincian harga dihitung di client, jadi kemunculannya jadi penanda aman.
+ */
+async function waitForOrderFormReady(page: Page): Promise<void> {
+  const pricing = page.getByRole("region", { name: "Rincian harga" });
+  await expect(async () => {
+    await page.fill("#pages", "12");
+    await page.fill("#deadline", futureDate());
+    await expect(pricing).toContainText("Harga paket", { timeout: 1_000 });
+  }).toPass({ timeout: 20_000 });
+}
+
 async function fillOrderForm(page: Page, title: string): Promise<void> {
   await page.goto("/pesan");
+  await waitForOrderFormReady(page);
   await page.fill("#title", title);
   await page.fill("#deadline", futureDate());
   await page.fill("#client_contact", "081234567890");
@@ -135,6 +151,7 @@ test("nama file panjang tetap muat tanpa melebarkan form", async ({ page }) => {
   ]) {
     await page.setViewportSize(viewport);
     await page.goto("/pesan");
+    await waitForOrderFormReady(page);
     await page.locator('[data-testid="attachment-input"]').setInputFiles({
       name: longName,
       mimeType: "application/pdf",
