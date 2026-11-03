@@ -1,6 +1,21 @@
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 export const E2E_PASSWORD = "e2e-admin-password";
 export const E2E_SESSION_SECRET = "e2e-session-secret-0123456789abcdef";
 export const E2E_TOTP_SECRET = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
+
+// Stub Telegram: server kecil yang mencatat setiap notifikasi yang dikirim
+// aplikasi. Port dan file dipakai bersama oleh playwright.config.ts dan spec.
+export const TELEGRAM_STUB_PORT = 3199;
+export const TELEGRAM_STUB_URL = `http://127.0.0.1:${TELEGRAM_STUB_PORT}`;
+export const TELEGRAM_STUB_FILE = join(
+  tmpdir(),
+  "tugaskita-e2e-telegram.jsonl",
+);
+export const E2E_TELEGRAM_TOKEN = "123456:e2e-telegram-token";
+export const E2E_TELEGRAM_CHAT_ID = "-1001234567890";
+export const E2E_APP_URL = "http://localhost:3100";
 
 export const JAKARTA_TZ = "Asia/Jakarta";
 

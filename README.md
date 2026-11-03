@@ -17,6 +17,8 @@ tanpa payment gateway (pembayaran manual di luar aplikasi).
   dan hanya bisa diunduh admin dari detail pesanan.
 - **Halaman status pesanan**: timeline, rincian, kuota revisi, dan instruksi
   pembayaran manual.
+- **Notifikasi Telegram** untuk admin setiap ada pesanan baru: ringkas, tanpa
+  nama/nomor client, dan tidak menahan proses pemesanan.
 - **Dashboard admin**: daftar pesanan dengan penanda tenggat (terlambat, hari
   ini, besok, sisa 2 hari), urutan paling mendesak, saringan kilat, ringkasan
   statistik per periode, detail pesanan, aksi status, konfirmasi pembayaran,
@@ -187,6 +189,54 @@ kalender WIB (`jakartaDate`), bukan jam server.
 
 Tidak ada perubahan skema untuk fitur ini: semua data sudah tersimpan di
 `orders` (termasuk `pricing`, `payment_confirmed_at`, `history`).
+
+## Notifikasi Telegram
+
+Admin mendapat pesan Telegram setiap ada pesanan baru. Tidak ada perubahan
+skema dan alur pemesanan tidak berubah: notifikasi dijalankan lewat `after()`
+setelah respons dibuat, jadi client tidak menunggu dan kegagalan Telegram
+tidak pernah menggagalkan pesanan yang sudah tersimpan.
+
+### Mengaktifkan
+
+1. Chat [@BotFather](https://t.me/BotFather), buat bot baru, lalu salin
+   tokennya.
+2. Kirim pesan apa pun ke bot tersebut (atau ke grup admin yang sudah
+   ditambahkan bot), lalu buka
+   `https://api.telegram.org/bot<TOKEN>/getUpdates` dan salin `chat.id`.
+   Chat ID grup biasanya diawali `-100`.
+3. Isi environment (lihat `.env.local.example`):
+
+   ```bash
+   TELEGRAM_BOT_TOKEN=123456:token-dari-botfather
+   TELEGRAM_CHAT_ID=-1001234567890
+   APP_URL=https://domain-aplikasi-kamu
+   ```
+
+4. Restart server. Kalau `TELEGRAM_BOT_TOKEN` atau `TELEGRAM_CHAT_ID` kosong,
+   fitur otomatis nonaktif dan mode lokal tetap berjalan seperti biasa.
+   `TELEGRAM_API_BASE` hanya perlu diisi untuk pengujian (stub lokal).
+
+### Isi pesan
+
+- ID pesanan pendek, paket, judul (dipotong 80 karakter), tenggat beserta
+  penanda yang sama dengan dashboard, jumlah halaman/slide, total, dan status
+  kilat.
+- Tombol **Buka detail pesanan** menuju `/admin/orders/<id>` kalau `APP_URL`
+  diisi.
+- Dikirim sebagai plain text tanpa `parse_mode`, jadi karakter seperti `<`
+  atau `_` pada judul tidak bisa merusak format pesan.
+- **Nama, nomor WhatsApp, instruksi, dan sumber client tidak ikut dikirim.**
+  Data itu tetap hanya bisa dilihat setelah login admin.
+- Kegagalan hanya dicatat di log server (token bot disensor), tidak
+  mengubah status pesanan.
+
+### Pengujian
+
+`tests/unit/notify.test.ts` menguji konfigurasi, isi pesan, penyaringan data
+pribadi, serta kegagalan HTTP/jaringan/timeout. E2E memakai
+`scripts/telegram-stub.mjs` di port 3199 untuk memastikan pesan benar-benar
+terkirim saat pesanan dibuat dan tombolnya mengarah ke detail admin.
 
 ## Supabase
 
