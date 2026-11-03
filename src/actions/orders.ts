@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import {
   addRevisionQuota,
   consumeRevision,
@@ -21,6 +22,7 @@ import {
   discardPendingAttachments,
   verifyPendingAttachments,
 } from "@/lib/order-attachments";
+import { sendOrderNotification } from "@/lib/notify";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getRequestMeta } from "@/lib/request";
 import { NEXT_STATUSES, STATUS_META } from "@/lib/status";
@@ -106,6 +108,11 @@ export async function createOrderAction(
   // Pembuat pesanan langsung boleh membuka halaman statusnya tanpa
   // verifikasi ulang; cookie ini terikat ke pesanan tersebut saja.
   await grantOrderAccess(order.id);
+
+  // Notifikasi dijalankan setelah respons terkirim: client tidak menunggu,
+  // dan kegagalan Telegram tidak bisa menggagalkan pesanan yang sudah ada.
+  const createdOrder = order;
+  after(() => sendOrderNotification(createdOrder));
 
   revalidatePath("/admin");
   redirect(`/pesan/${order.id}?baru=1`);

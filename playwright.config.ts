@@ -2,9 +2,15 @@ import { defineConfig, devices } from "@playwright/test";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  E2E_APP_URL,
   E2E_PASSWORD,
   E2E_SESSION_SECRET,
+  E2E_TELEGRAM_CHAT_ID,
+  E2E_TELEGRAM_TOKEN,
   E2E_TOTP_SECRET,
+  TELEGRAM_STUB_FILE,
+  TELEGRAM_STUB_PORT,
+  TELEGRAM_STUB_URL,
 } from "./tests/e2e/test-config";
 
 const dataDir = (port: number) => join(tmpdir(), `tugaskita-e2e-${port}`);
@@ -19,6 +25,10 @@ const baseEnv = {
   BANK_ACCOUNT: "1234567890",
   ACCOUNT_NAME: "TugasKita E2E",
   WHATSAPP_NUMBER: "6281234567890",
+  TELEGRAM_BOT_TOKEN: E2E_TELEGRAM_TOKEN,
+  TELEGRAM_CHAT_ID: E2E_TELEGRAM_CHAT_ID,
+  TELEGRAM_API_BASE: TELEGRAM_STUB_URL,
+  APP_URL: E2E_APP_URL,
 };
 
 export default defineConfig({
@@ -58,6 +68,17 @@ export default defineConfig({
     },
   ],
   webServer: [
+    {
+      // Stub Telegram: harus hidup sebelum server Next mengirim notifikasi.
+      command: "node scripts/telegram-stub.mjs",
+      url: `${TELEGRAM_STUB_URL}/health`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 20_000,
+      env: {
+        TELEGRAM_STUB_PORT: String(TELEGRAM_STUB_PORT),
+        TELEGRAM_STUB_FILE,
+      },
+    },
     {
       command: "npx next start -p 3100",
       url: "http://localhost:3100",
